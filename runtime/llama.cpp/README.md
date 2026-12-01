@@ -1,141 +1,95 @@
 # SenseVoiceSmall on llama.cpp / GGUF
 
-Run **SenseVoiceSmall** on the [llama.cpp](https://github.com/ggml-org/llama.cpp)
-/ ggml stack — **CPU, edge, a single binary, no Python at runtime**. Like
-[whisper.cpp](https://github.com/ggml-org/whisper.cpp), but for SenseVoice.
+Transcribe the short Chinese recording included in this repository using a CPU
+and a local file. You need two things: the C++ program that reads audio, and a
+GGUF file containing the SenseVoiceSmall model. Building the program does not
+download model weights. This example needs neither a GPU, a VAD model, a
+microphone, nor a running transcription service.
 
-## Why this exists
+## Your first transcript
 
-SenseVoiceSmall normally runs on PyTorch / ONNX / libtorch. This runtime ports it
-to **ggml + GGUF** so it can run CPU-only, offline, embedded in a C/C++ app, with
-quantized weights. Use it on laptops / phones / edge boxes where there is no GPU
-and no Python. (For high-QPS GPU serving, the PyTorch/vLLM path is still the way.)
+Use a Linux shell with Git, CMake, a C/C++ toolchain with C++17 support, and
+Python 3 with `venv` and pip for the download tool. Python is not needed to run
+the built recognizer. Keep the following commands in the same directory.
 
-## Architecture
+**1. Build the recognizer.** From a fresh checkout:
 
-SenseVoiceSmall = **SAN-M encoder (70 layers) + CTC head** — no LLM, no autoregression.
-The whole pipeline runs in C++:
-
-```
- audio.wav (16k mono)
-      │  kaldi 80-mel fbank + LFR                         (C++)
-      ▼
-   features [T, 560]
-      │  prepend 4 query tokens [lang, event, emotion, itn]
-      ▼
-   [4 + T, 560]
-      │  SAN-M encoder                                    (ggml)  ── sensevoice-small.gguf
-      ▼
-   encoder out [4+T, 512]
-      │  CTC head (Linear 512→25055) → greedy CTC (argmax, dedup, drop blank)
-      ▼
-   token ids
-      │  SentencePiece detok                             (detok.py)
-      ▼
-   <|zh|><|NEUTRAL|><|Speech|><|woitn|> transcription...
-```
-
-The SAN-M encoder is the same architecture as Fun-ASR-Nano's, so the ggml forward
-is shared between the two runtimes.
-
-## Download pre-built GGUF (fastest — no Python ML env)
 ```bash
-./download-funasr-model.sh sensevoice          # pulls SenseVoice + fsmn-vad GGUF from Hugging Face
-llama-funasr-sensevoice -m funasr-gguf/sensevoice-small-f16.gguf \
-    -a audio.wav --vad funasr-gguf/fsmn-vad.gguf
+git clone https://github.com/QwenAudio/SenseVoice.git
+cd SenseVoice/runtime/llama.cpp
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target llama-funasr-sensevoice --parallel 2
 ```
-Pre-converted GGUF: [FunAudioLLM/SenseVoiceSmall-GGUF](https://huggingface.co/FunAudioLLM/SenseVoiceSmall-GGUF) · [fsmn-vad-GGUF](https://huggingface.co/FunAudioLLM/fsmn-vad-GGUF). Or convert yourself: `python convert-funasr-to-gguf.py sensevoice --wtype f16`.
 
-## Build (standalone, CI-friendly)
+The first configure normally fetches the llama.cpp revision pinned in
+[CMakeLists.txt](CMakeLists.txt). For an offline build, supply that revision's
+local checkout via `-DFETCHCONTENT_SOURCE_DIR_LLAMA=/absolute/path/to/llama.cpp`
+when configuring. You do not need to copy examples into a llama.cpp checkout.
+
+**2. Get one model file.** If you already have the F16 GGUF, set `MODEL` to
+its path and skip this block. Otherwise, with permission to install the CLI and
+download that file from [the model repository](https://huggingface.co/FunAudioLLM/SenseVoiceSmall-GGUF):
+
 ```bash
-cmake -B build -DCMAKE_BUILD_TYPE=Release      # fetches pinned llama.cpp; static, self-contained
-cmake --build build -j                          # -> build/bin/llama-funasr-*
+python3 -m venv .venv-hf
+.venv-hf/bin/python -m pip install "huggingface_hub[cli]==0.36.2"
+.venv-hf/bin/hf download FunAudioLLM/SenseVoiceSmall-GGUF sensevoice-small-f16.gguf --local-dir ./models
+MODEL=./models/sensevoice-small-f16.gguf
 ```
-## Quickstart
 
-**1. Build:**
+This selects one file by name. The separate `download-funasr-model.sh sensevoice`
+helper requests all matching ASR GGUFs **and** the VAD weights; it is not needed
+for this example. If the Hub request fails, fix the reported access, certificate
+or file error before retrying; do not fall back to downloading the entire repo.
+
+**3. Transcribe the supplied clip and check it.** With the local binary, GGUF,
+and sample in place, this step does not use the network or upload the audio:
+
 ```bash
-git clone https://github.com/ggml-org/llama.cpp && cd llama.cpp
-cp -r /path/to/runtime/llama.cpp/funasr-common examples/   # shared audio loader (miniaudio); each example CMake adds ../funasr-common
-cp -r /path/to/runtime/llama.cpp/funasr-sensevoice examples/
-echo 'add_subdirectory(funasr-sensevoice)' >> examples/CMakeLists.txt
-cmake -B build -DGGML_NATIVE=ON -DLLAMA_CURL=OFF
-cmake --build build -j --target llama-funasr-sensevoice
+./build/bin/llama-funasr-sensevoice -m "$MODEL" -a tests/sample.wav > transcript.txt &&
+  diff -u tests/golden/sensevoice.txt transcript.txt
 ```
 
-**2. Convert weights** (needs the checkpoint, e.g. `FunAudioLLM/SenseVoiceSmall`):
-```bash
-python runtime/llama.cpp/export_sensevoice_gguf.py \
-    --model_pt <model>/model.pt --mvn <model>/am.mvn \
-    --out sensevoice-small.gguf                          # f32, ~936 MB
-python runtime/llama.cpp/export_sensevoice_gguf.py --wtype f16 \
-    --model_pt <model>/model.pt --mvn <model>/am.mvn \
-    --out sensevoice-small-f16.gguf                       # half size
+`diff` is silent on success. Open `transcript.txt`; for this sample and the
+reference F16 model, the [expected line](tests/golden/sensevoice.txt) is:
+
+```text
+我想问我在滨海新区有房
 ```
 
-To make the GGUF directly loadable by audio.cpp's spec-backed runtime, pass a
-`sense_asr` schema-v1 model specification during export:
-```bash
-python runtime/llama.cpp/export_sensevoice_gguf.py --wtype q8_0 \
-    --model_pt <model>/model.pt --mvn <model>/am.mvn \
-    --model-spec model_specs/sense_asr.json \
-    --out sensevoice-small-q8-audiocpp-v1.gguf
-```
+For your own authorized short recording, replace `tests/sample.wav` with its
+quoted path and omit the comparison with the sample's golden file. The CLI
+writes text to stdout and diagnostics to stderr. Check the exit status before
+using stdout. A `load gguf failed` error means the model could not be opened
+as a GGUF; `read audio failed` refers to the audio input. If you get integer
+IDs rather than words, check that you did not pass `--ids` and that your GGUF
+contains the embedded vocabulary (`sv.vocab`).
 
-**3. Transcribe:**
-```bash
-build/bin/llama-funasr-sensevoice -m sensevoice-small.gguf -a audio.wav   # prints transcription text
-# --keep-tags keeps the <|lang|>/<|emotion|>/<|event|> tags; --ids prints raw CTC ids
-```
-Expected output:
-```
-我想问我在滨海新区有房我一直没有照顾孩子...你觉得这是正常的想法吗
-```
-The leading `<|...|>` tags are the predicted language / emotion / event / ITN.
+## When to add VAD
 
-**4. Long audio — built-in FSMN-VAD (no Python front end):**
-```bash
-python runtime/llama.cpp/export_vad_gguf.py \
-    --model_pt <fsmn-vad>/model.pt --mvn <fsmn-vad>/am.mvn --out fsmn-vad.gguf
-build/bin/llama-funasr-sensevoice -m sensevoice-small.gguf -a long.wav \
-    --vad fsmn-vad.gguf          # segments internally, then concatenates
-```
-The runtime then needs **no Python for segmentation** — it runs FSMN-VAD (native ggml)
-inside the binary and decodes each speech segment. Segment boundaries match the PyTorch
-`fsmn-vad` front end within ~10 ms; see [BENCHMARKS.md](BENCHMARKS.md) for full-184 numbers.
+Without `--vad`, the CLI decodes the entire file as one segment. For long
+recordings, voice activity detection (VAD) finds speech regions before
+recognition. It uses a **second** [FSMN-VAD GGUF](https://huggingface.co/FunAudioLLM/fsmn-vad-GGUF).
+With that file already available, pass its local path after `--vad`; the CLI
+concatenates the segment transcripts. For an HTTP or realtime application,
+see the [server guide](sensevoice-server/README.md) instead.
 
-## Accuracy & validation
+## How text is produced
 
-- **CTC token ids (C++) vs PyTorch:** **identical** (108/108 on a benchmark clip).
-- **Detokenized text:** matches the FunASR `AutoModel` output **exactly**.
-- Encoder validated against PyTorch (shared with Fun-ASR-Nano runtime): cosine 1.0.
-- Encode time ≈ **1.3 s** on CPU for a 44 s clip.
+The audio frontend decodes to 16 kHz mono, computes 80-bin log-mel features,
+and stacks frames into 560-dimensional inputs. The SAN-M encoder processes the
+features and four query embeddings for language, event, emotion and text
+normalization. The CTC head selects token IDs; the decoder collapses adjacent
+repeats and drops blanks. With the vocabulary embedded in the GGUF, **the C++
+CLI itself** turns those IDs into text. Use `--keep-tags` for the model's
+metadata tags or `--ids` for raw CTC IDs.
 
-## Tips & gotchas
+For custom checkpoints see the [SenseVoice exporter](export_sensevoice_gguf.py)
+(`--wtype f32|f16|q8_0`, `--spm` for an explicit SentencePiece model) and
+the [VAD exporter](export_vad_gguf.py). The SenseVoice exporter also accepts
+`--model-spec` for an audio.cpp schema-v1 export. The SenseVoice frontend uses
+raw log-mel features; do not apply the checkpoint's CMVN statistics to them.
 
-- **No CMVN at inference.** SenseVoice `inference()` feeds the **raw** log-mel fbank
-  to the encoder; it does **not** apply `am.mvn`. Applying CMVN makes the model
-  predict `<|nospeech|>`. (The export script reads `am.mvn` for completeness but the
-  runtime does not use it.)
-- **Query tokens (4)** are prepended from `embed.weight`, default indices
-  `[language=auto(0), event=1, emotion=2, textnorm=woitn(15)]`. Change them for a
-  fixed language or to enable ITN (`withitn=14`).
-- **WAV input** assumes 16 kHz mono PCM16.
-- LayerNorm eps = 1e-5; FSMN = exact f32 shift-accumulate; fbank matches torchaudio.
-
-## Files
-```
-funasr-sensevoice/        ggml runtime: WAV → CTC token ids
-export_sensevoice_gguf.py export encoder + CTC head + query embeddings to GGUF
-detok.py                  SentencePiece id → text (bpe model ships with the checkpoint)
-funasr-vad/               built-in FSMN-VAD tool + --vad library (funasr-common/funasr_vad.h)
-export_vad_gguf.py        export FSMN-VAD encoder + CMVN to GGUF
-```
-
-## Roadmap
-- Built-in SentencePiece detok (drop the Python step); arbitrary WAV formats;
-  encoder Q8 quantization; timestamps.
-
-## Further reading
-
-See [DESIGN.md](DESIGN.md) for the full system design — architecture, the shared SAN-M encoder, GGUF weight format, numerical-fidelity and validation methodology, design trade-offs, and gotchas.
+See the [runtime design](DESIGN.md) for implementation details, the
+[regression guide](tests/README.md) for test coverage, and the
+[benchmark report](BENCHMARKS.md) for results on its listed hardware and audio.
