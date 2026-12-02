@@ -86,7 +86,7 @@ const CHUNK = RATE / 5;                       // 200 ms of PCM16 per append
 $("host").value = location.host || "127.0.0.1:8040";
 
 let ws = null, ac = null, srcNode = null, proc = null, stream = null, sending = false;
-let bufIn = [], outSamples = [], ratio = 1;
+let outSamples = [];
 let known = "", speaking = false, running = false;
 const transcript = $("transcript");
 
@@ -185,10 +185,12 @@ function int16Base64(samples) {
   }
   return btoa(String.fromCharCode.apply(null, bytes));
 }
-function sendChunk() {
-  if (!outSamples.length || ws.readyState !== 1) return;
-  const b64 = int16Base64(outSamples.splice(0, CHUNK));
-  ws.send(JSON.stringify({ type: "input_audio_buffer.append", audio: b64 }));
+function sendChunks(flush = false) {
+  if (ws.readyState !== WebSocket.OPEN) return;
+  while (outSamples.length >= CHUNK || (flush && outSamples.length)) {
+    const b64 = int16Base64(outSamples.splice(0, CHUNK));
+    ws.send(JSON.stringify({ type: "input_audio_buffer.append", audio: b64 }));
+  }
 }
 async function start() {
   if (running) return;
@@ -207,7 +209,9 @@ async function start() {
     ws.close(); $("btn").disabled = false; return;
   }
   ac = new (window.AudioContext || window.webkitAudioContext)();
-  ratio = ac.sampleRate / RATE;
+  const inputRate = ac.sampleRate;
+  let bufIn = [], phase = 0;
+  outSamples = [];
   const src = ac.createMediaStreamSource(stream);
   srcNode = src;
   proc = ac.createScriptProcessor(4096, 1, 1);
@@ -217,13 +221,16 @@ async function start() {
     for (let i = 0; i < input.length; i++) { const a = input[i]; level += a * a; bufIn.push(a); }
     level = Math.sqrt(level / input.length);
     $("meter").style.width = Math.min(100, Math.round(level * 220)) + "%";
-    const n = Math.floor(bufIn.length / ratio);
+    // Keep the next interval's fractional start, in units of 1/RATE input samples.
+    const n = Math.floor((bufIn.length * RATE - phase) / inputRate);
     for (let k = 0; k < n; k++) {
-      const idx = Math.round((k + 0.5) * ratio - 0.5);
+      const idx = Math.floor((phase + (k + 0.5) * inputRate) / RATE);
       outSamples.push(bufIn[idx]);
     }
-    bufIn = bufIn.slice(n * ratio);
-    if (outSamples.length >= CHUNK) sendChunk();
+    const consumed = phase + n * inputRate;
+    bufIn = bufIn.slice(Math.floor(consumed / RATE));
+    phase = consumed % RATE;
+    sendChunks();
   };
   src.connect(proc); proc.connect(ac.destination);
   running = true; sending = true;
@@ -235,9 +242,9 @@ async function start() {
 function stop(reason) {
   if (!running) return;
   running = false;
-  if (outSamples.length) sendChunk();                    // flush trailing audio
+  sendChunks(true);
   try { ws.send(JSON.stringify({ type: "input_audio_buffer.commit" })); } catch (e) {}
-  if (proc) { proc.disconnect(); srcNode && srcNode.disconnect(); }
+  if (proc) { proc.onaudioprocess = null; proc.disconnect(); srcNode && srcNode.disconnect(); }
   if (stream) stream.getTracks().forEach(t => t.stop());
   if (ac) ac.close();
   proc = srcNode = stream = ac = null;
