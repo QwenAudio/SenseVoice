@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 """Minimal OpenAI-realtime-style WebSocket STT client for sensevoice-server.
 
-Zero-dependency RFC6455 client over stdlib socket. Uses a dedicated reader
-thread so the socket stream can never desync while the server computes slow
-partial decodes. Streams a 16 kHz mono PCM16 WAV as `input_audio_buffer.append`
-chunks and prints every `conversation.item.input_audio_transcription.completed`
-transcript (one per line). Used by run_server_smoke.sh to validate the WS
-endpoint against the golden sensevoice.txt transcript.
+Zero-dependency file probe over a stdlib socket. Streams a 16 kHz mono PCM16
+WAV with server VAD by default. Prints observed final segments together after
+receiving a completion following commit. Use --single-turn for a short clip
+that should be decoded as one turn rather than segmented by VAD.
 
 Usage:
-  stream_client.py HOST PORT WAV [CHUNK_MS]
+  stream_client.py HOST PORT WAV [CHUNK_MS] [--single-turn]
 """
+import argparse
 import base64
 import json
 import os
@@ -48,7 +47,7 @@ class WSClient:
             if not chunk:
                 raise RuntimeError("connection closed during handshake")
             resp += chunk
-        head, _, _ = resp.partition(b"\r\n\r\n")
+        head, _, self._pending = resp.partition(b"\r\n\r\n")
         if b" 101 " not in head.split(b"\r\n")[0]:
             raise RuntimeError("handshake failed: %r" % head)
 
@@ -77,9 +76,15 @@ class WSClient:
         self._send_frame(OP_BIN, b)
 
     def _recvn(self, n):
-        buf = b""
+        # A TCP read of the upgrade headers may include the first event frame.
+        buf, self._pending = self._pending[:n], self._pending[n:]
         while len(buf) < n:
-            chunk = self.sock.recv(n - len(buf))
+            try:
+                chunk = self.sock.recv(n - len(buf))
+            except socket.timeout:
+                if self._stop.is_set():
+                    raise RuntimeError("closed")
+                continue
             if not chunk:
                 raise RuntimeError("closed")
             buf += chunk
@@ -126,73 +131,97 @@ class WSClient:
             self._send_frame(OP_CLOSE, struct.pack("!H", 1000))
         except OSError:
             pass
+        try:
+            self.sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
         self.sock.close()
 
 
-def transcribe(host, port, wav_path, chunk_ms):
+COMPLETED = "conversation.item.input_audio_transcription.completed"
+
+
+def read_message(ws, timeout):
+    event = ws.next_event(timeout)
+    if event is None:
+        return None
+    op, data = event
+    if op in ("close", OP_CLOSE):
+        raise RuntimeError("connection closed before the expected event")
+    if op != OP_TEXT:
+        return None
+    message = json.loads(data)
+    if not isinstance(message, dict) or not isinstance(message.get("type"), str):
+        raise ValueError("expected a JSON event with a type")
+    if message["type"] == "error":
+        error = message.get("error")
+        detail = error.get("message") if isinstance(error, dict) else None
+        raise RuntimeError("server error: %s" % (detail or message.get("message") or "unspecified"))
+    if message["type"] == COMPLETED and not isinstance(message.get("transcript"), str):
+        raise ValueError("completion has no string transcript")
+    return message
+
+
+def wait_for(ws, kind, seconds):
+    deadline = time.monotonic() + seconds
+    while (remaining := deadline - time.monotonic()) > 0:
+        message = read_message(ws, remaining)
+        if message is not None and message["type"] == kind:
+            return message
+    raise RuntimeError("timed out waiting for " + kind)
+
+
+def transcribe(host, port, wav_path, chunk_ms, single_turn=False):
+    if chunk_ms <= 0:
+        raise ValueError("CHUNK_MS must be positive")
     with wave.open(wav_path, "rb") as w:
-        assert w.getnchannels() == 1
-        assert w.getframerate() == 16000
-        assert w.getsampwidth() == 2
+        if (w.getnchannels(), w.getframerate(), w.getsampwidth()) != (1, 16000, 2):
+            raise ValueError("expected a mono 16 kHz PCM16 WAV")
         frames = w.readframes(w.getnframes())
+        if not frames or len(frames) != w.getnframes() * 2:
+            raise ValueError("empty or truncated WAV")
 
     ws = WSClient(host, port, "/v1/realtime?intent=transcription")
-    ws.send_text('{"type":"session.update","session":{"turn_detection":{"type":"server_vad"}}}')
-    time.sleep(0.05)  # let the server ack session.created before streaming
-    ws.next_event(2.0)  # swallow session.created
-
     transcripts = []
-    chunk = 16000 * chunk_ms // 1000 * 2  # bytes per 200 ms chunk
-    for off in range(0, len(frames), chunk):
-        blob = frames[off:off + chunk]
-        ws.send_text('{"type":"input_audio_buffer.append","audio":"%s"}'
-                     % base64.b64encode(blob).decode())
-        # drain whatever the server emitted for this chunk (partials, endpointing)
-        for _ in range(200):
-            ev = ws.next_event(0.01)
-            if ev is None:
-                break
-            op, msg = ev
-            if op == OP_TEXT:
-                s = msg.decode("utf-8", "replace")
-                if '"conversation.item.input_audio_transcription.completed"' in s:
-                    try:
-                        transcripts.append(json.loads(s).get("transcript", ""))
-                    except Exception:
-                        transcripts.append(s)
-        time.sleep(0.02)
-
-    ws.send_text('{"type":"input_audio_buffer.commit"}')
-    deadline = time.time() + 90
-    while time.time() < deadline:
-        ev = ws.next_event(1.0)
-        if ev is None:
-            continue
-        op, msg = ev
-        if op == OP_TEXT:
-            s = msg.decode("utf-8", "replace")
-            if '"conversation.item.input_audio_transcription.completed"' in s:
-                try:
-                    tr = json.loads(s).get("transcript", "")
-                except Exception:
-                    tr = s
-                transcripts.append(tr)
-                break  # final full transcript for the committed turn
-        if op == OP_CLOSE:
-            break
-    ws.close()
+    try:
+        wait_for(ws, "session.created", 2)
+        mode = "none" if single_turn else "server_vad"
+        ws.send_text(json.dumps({"type": "session.update", "session": {"turn_detection": {"type": mode}}}))
+        chunk = 16000 * chunk_ms // 1000 * 2
+        for off in range(0, len(frames), chunk):
+            audio = base64.b64encode(frames[off:off + chunk]).decode()
+            ws.send_text(json.dumps({"type": "input_audio_buffer.append", "audio": audio}))
+            for _ in range(200):
+                message = read_message(ws, 0.01)
+                if message is None:
+                    break
+                if message["type"] == COMPLETED:
+                    if single_turn:
+                        raise RuntimeError("unexpected segment completion before manual commit")
+                    transcripts.append(message["transcript"])
+            time.sleep(0.02)
+        ws.send_text('{"type":"input_audio_buffer.commit"}')
+        transcripts.append(wait_for(ws, COMPLETED, 90)["transcript"])
+    finally:
+        ws.close()
     out = " ".join(transcripts).strip()
     if out:
         print(out)
 
 
 def main():
-    if len(sys.argv) < 4:
-        print(__doc__)
+    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    parser.add_argument("host")
+    parser.add_argument("port", type=int)
+    parser.add_argument("wav", help="mono 16 kHz PCM16 WAV")
+    parser.add_argument("chunk_ms", nargs="?", type=int, default=200)
+    parser.add_argument("--single-turn", action="store_true", help="commit a short clip as one turn without VAD splitting")
+    args = parser.parse_args()
+    try:
+        transcribe(args.host, args.port, args.wav, args.chunk_ms, args.single_turn)
+    except (OSError, RuntimeError, ValueError, wave.Error, EOFError) as exc:
+        print("stream_client:", exc, file=sys.stderr)
         return 1
-    host, port, wav = sys.argv[1], int(sys.argv[2]), sys.argv[3]
-    chunk_ms = int(sys.argv[4]) if len(sys.argv) > 4 else 200
-    transcribe(host, port, wav, chunk_ms)
     return 0
 
 
