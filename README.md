@@ -306,14 +306,11 @@ Note: Libtorch model is exported to the original model directory.
 
 ### Run on CPU / edge — llama.cpp / GGUF (no GPU, no Python)
 
-Run SenseVoice as a **single self-contained binary** — this is to SenseVoice what [whisper.cpp](https://github.com/ggml-org/whisper.cpp) is to Whisper, but with far stronger Chinese & Cantonese accuracy. Built-in FSMN-VAD, no Python at runtime.
+[Transcribe the bundled WAV on CPU](./runtime/llama.cpp/README.md#your-first-transcript). The guide builds the C++ recognizer, uses one SenseVoiceSmall F16 GGUF file, and compares the transcript with the supplied reference. Python is used by the optional download tool, not by the recognizer.
 
-```bash
-bash runtime/llama.cpp/download-funasr-model.sh sensevoice ./gguf
-llama-funasr-sensevoice -m ./gguf/sensevoice-small-f16.gguf --vad ./gguf/fsmn-vad.gguf -a audio.wav
-```
+The short example needs no voice activity detector. For longer recordings, see [when to add VAD](./runtime/llama.cpp/README.md#when-to-add-vad). For an application that sends audio over HTTP or WebSocket, use the [server guide](./runtime/llama.cpp/sensevoice-server/README.md).
 
-**Prebuilt binaries:** [Releases](https://github.com/QwenAudio/SenseVoice/releases) · **Download & quickstart:** [funasr.com/llama-cpp](https://www.funasr.com/llama-cpp.html) · **GGUF:** [Hugging Face](https://huggingface.co/FunAudioLLM/SenseVoiceSmall-GGUF) · **Docs & benchmarks:** [runtime/llama.cpp/](./runtime/llama.cpp/)
+[Releases](https://github.com/QwenAudio/SenseVoice/releases) · [GGUF weights](https://huggingface.co/FunAudioLLM/SenseVoiceSmall-GGUF) · [FunASR GGUF guide](https://www.funasr.com/llama-cpp.html) · [CPU benchmarks](./runtime/llama.cpp/BENCHMARKS.md)
 
 ## Service
 
