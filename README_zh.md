@@ -281,14 +281,11 @@ print([rich_transcription_postprocess (i) for i in res])
 
 ### CPU/边缘端运行：llama.cpp / GGUF（无需 GPU，无需 Python）
 
-SenseVoice 可以作为**单个自包含二进制**运行。这个路径类似 Whisper 的 whisper.cpp，但在中文与粤语场景下更适合 SenseVoice；运行时内置 FSMN-VAD，无需 Python 环境。
+[用 CPU 转写仓库自带的一段中文录音](./runtime/llama.cpp/README.md#your-first-transcript)。按教程编译 C++ 识别程序，准备一个 SenseVoiceSmall F16 GGUF 权重文件，再把输出与仓库提供的参考文本比较。识别程序不需要 Python；教程中可选的下载工具才用到它。
 
-```bash
-bash runtime/llama.cpp/download-funasr-model.sh sensevoice ./gguf
-llama-funasr-sensevoice -m ./gguf/sensevoice-small-f16.gguf --vad ./gguf/fsmn-vad.gguf -a audio.wav
-```
+这段短录音不需要语音活动检测（VAD）模型。要先把长录音分成语音片段，可看[何时添加 VAD](./runtime/llama.cpp/README.md#when-to-add-vad)；应用需要通过 HTTP 或 WebSocket 发送音频时，请看[服务接入指南](./runtime/llama.cpp/sensevoice-server/README.md)。
 
-**预编译二进制：** [Releases](https://github.com/QwenAudio/SenseVoice/releases) · **下载与快速开始：** [funasr.com/llama-cpp](https://www.funasr.com/llama-cpp.html) · **GGUF 模型：** [Hugging Face](https://huggingface.co/FunAudioLLM/SenseVoiceSmall-GGUF) · **文档与 benchmark：** [runtime/llama.cpp/](./runtime/llama.cpp/)
+[发行版本](https://github.com/QwenAudio/SenseVoice/releases) · [GGUF 权重](https://huggingface.co/FunAudioLLM/SenseVoiceSmall-GGUF) · [FunASR GGUF 指南](https://www.funasr.com/llama-cpp.html) · [CPU 基准测试](./runtime/llama.cpp/BENCHMARKS.md)
 
 ### 部署
 
