@@ -22,15 +22,19 @@ def load_class(name):
 
 
 def load_model_methods():
+    module = ast.parse(SOURCE.read_text())
     node = next(
-        node for node in ast.parse(SOURCE.read_text()).body
+        node for node in module.body
         if isinstance(node, ast.ClassDef) and node.name == "SenseVoiceSmall"
     )
     methods = [item for item in node.body if isinstance(item, ast.FunctionDef)
                and item.name in ("inference", "post")]
+    methods.extend(item for item in module.body
+                   if isinstance(item, ast.FunctionDef) and item.name == "_prepare_frame_lengths")
     namespace = {
         "torch": torch,
         "ctc_forced_align": ctc_forced_align,
+        "SenseVoiceEncoderSmall": None,
     }
     exec(compile(ast.Module(body=methods, type_ignores=[]), str(SOURCE), "exec"), namespace)
     return namespace
@@ -50,6 +54,41 @@ class PositionEncoderTest(unittest.TestCase):
         self.assertEqual(output.shape, speech.shape)
         self.assertTrue(torch.equal(output, encoder.forward(speech)))
         self.assertTrue(torch.equal(speech, torch.zeros_like(speech)))
+
+
+class FbankInputTest(unittest.TestCase):
+    """Check the lengths sent to the encoder without requiring a checkpoint."""
+
+    def test_batched_features_accept_omitted_and_reusable_lengths(self):
+        seen_lengths = []
+
+        def encode(speech, lengths):
+            seen_lengths.append(lengths.tolist())
+            return speech, lengths.int()
+
+        model = SimpleNamespace(
+            lid_dict={"zh": 0}, textnorm_dict={"woitn": 0}, blank_id=0,
+            embed=torch.nn.Embedding(3, 8), encoder=encode,
+            ctc=SimpleNamespace(log_softmax=lambda x: x.log_softmax(-1)),
+        )
+        inference = load_model_methods()["inference"]
+        features = torch.zeros(2, 1024, 8)
+        supplied_lengths = torch.tensor([32, 29])
+        for lengths, expected in [
+            (None, [1028, 1028]),
+            (supplied_lengths, [36, 33]),
+            (supplied_lengths, [36, 33]),
+            (torch.tensor([32, 125], dtype=torch.int8), [36, 129]),
+            (torch.tensor([256, 1024], dtype=torch.bfloat16), [260, 1028]),
+        ]:
+            with self.subTest(expected=expected):
+                inference(
+                    model, features, data_lengths=lengths, key=["a", "b"],
+                    tokenizer=SimpleNamespace(decode=lambda ids: ""),
+                    data_type="fbank", device="cpu", language="zh",
+                )
+                self.assertEqual(seen_lengths[-1], expected)
+        self.assertEqual(supplied_lengths.tolist(), [32, 29])
 
 
 class TimestampContractTest(unittest.TestCase):
