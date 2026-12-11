@@ -30,6 +30,42 @@ SenseVoice 是具有音频理解能力的音频基础模型，包括语音识别
 
 <a name="核心功能"></a>
 
+<!-- qwen-audio-guide:start -->
+## Qwen Audio 模型导览
+
+<table>
+<thead>
+<tr>
+<th align="left" scope="col" width="19%">方向</th>
+<th align="left" scope="col" width="81%">模型仓库</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th align="left" scope="row">语音转文字</th>
+<td><a href="https://github.com/QwenAudio/Fun-ASR">Fun-ASR</a>（<a href="https://github.com/QwenAudio/Fun-ASR">Fun-ASR-Nano</a>、<a href="https://github.com/QwenAudio/Fun-ASR">Fun-ASR-MLT-Nano</a>） · <strong><a href="https://github.com/QwenAudio/SenseVoice">SenseVoice</a></strong></td>
+</tr>
+<tr>
+<th align="left" scope="row">文字转语音</th>
+<td><a href="https://github.com/QwenAudio/CosyVoice">CosyVoice model</a>（<a href="https://github.com/QwenAudio/CosyVoice">Fun-CosyVoice 3.0</a>、<a href="https://github.com/QwenAudio/CosyVoice">CosyVoice 2.0</a>、<a href="https://github.com/QwenAudio/CosyVoice">CosyVoice 1.0</a>）</td>
+</tr>
+<tr>
+<th align="left" scope="row">语音对话</th>
+<td><a href="https://github.com/QwenAudio/Fun-Audio-Chat">Fun-Audio-Chat</a></td>
+</tr>
+<tr>
+<th align="left" scope="row">音频理解与生成</th>
+<td><a href="https://github.com/QwenAudio/ThinkSound">ThinkSound</a> · <a href="https://github.com/QwenAudio/FunCineForge">FunCineForge</a> · <a href="https://github.com/QwenAudio/FunMusic">FunMusic</a> · <a href="https://github.com/QwenAudio/OmniAudio">OmniAudio</a></td>
+</tr>
+</tbody>
+</table>
+
+> [!NOTE]
+> **官方商业 API 服务** — 除上表中的开源模型外，团队还提供独立研发的闭源旗舰模型。你可以按任务选择语音识别、语音合成或实时对话 API。 <kbd>商用付费 API · 未开源</kbd>
+> - **商业模型系列：** 语音识别：[Qwen-Audio-3.1 ASR 系列](https://platform.qianwenai.com/docs/developer-guides/speech/speech-to-text-models) · 语音合成：[Qwen-Audio-3.1 TTS 系列](https://platform.qianwenai.com/docs/developer-guides/speech/tts-models) · 实时对话：[Qwen-Audio-3.1 Realtime 系列](https://platform.qianwenai.com/docs/developer-guides/speech/s2s-models)
+> - **接入与商业产品：** 付费 API 文档见 [千问 AI 平台](https://platform.qianwenai.com/docs/developer-guides/getting-started/model-selection#%E8%AF%AD%E9%9F%B3) 与 [阿里云百炼](https://help.aliyun.com/zh/model-studio/models#%E8%AF%AD%E9%9F%B3)；终端商业应用见 [CosyVoice APP / PC / Studio](https://cosyvoice.net.cn/?lang=zh-CN) <kbd>商业产品</kbd>。
+<!-- qwen-audio-guide:end -->
+
 # 核心功能 🎯
 
 **SenseVoice** 专注于高精度多语言语音识别、情感辨识和音频事件检测。
