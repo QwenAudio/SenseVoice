@@ -2,6 +2,7 @@
 # For CUDA-specific wheels, install a matching torch/torchaudio pair first.
 torch>=2.12.1
 torchaudio>=2.11.0
+soundfile>=0.12.1
 modelscope
 huggingface
 huggingface_hub

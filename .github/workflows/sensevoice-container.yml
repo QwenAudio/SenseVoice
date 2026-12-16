@@ -15,6 +15,7 @@ on:
       - README_ja.md
       - CONTRIBUTING.md
       - .github/workflows/sensevoice-container.yml
+      - tests/test_api_upload.py
       - tests/test_container_contract.py
       - tests/test_docker_context.sh
       - tests/test_device_env.py
@@ -39,6 +40,7 @@ on:
       - README_ja.md
       - CONTRIBUTING.md
       - .github/workflows/sensevoice-container.yml
+      - tests/test_api_upload.py
       - tests/test_container_contract.py
       - tests/test_docker_context.sh
       - tests/test_device_env.py
@@ -68,9 +70,13 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install CPU PyTorch for model contracts
-        run: python -m pip install torch==2.12.1 --index-url https://download.pytorch.org/whl/cpu
+        run: python -m pip install torch==2.12.1 torchaudio==2.11.1+cpu --index-url https://download.pytorch.org/whl/cpu
       - name: Validate module and timestamp contracts
         run: python -m unittest tests.test_model_timestamps tests.test_ctc_alignment -v
+      - name: Validate audio uploads without model weights or TorchCodec
+        run: |
+          python -m pip install numpy==1.26.4 soundfile==0.13.1 fastapi==0.119.1 python-multipart httpx==0.28.1
+          python -m unittest tests.test_api_upload -v
 
   build:
     needs: contract
