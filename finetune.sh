@@ -67,6 +67,13 @@ if [[ ! -f "$train_tool" || ! -r "$train_tool" ]]; then
 fi
 echo "Using funasr trainer: ${train_tool}"
 
+# Shell quoting keeps each path in one argument. Hydra also needs quotes
+# around the value for Unicode and punctuation. Only backslashes before
+# a quote (including the closing quote) need to be doubled.
+hydra_path() {
+    printf '%s\n' "$1" | sed -E 's/(\\*)"/\1\1\\"/g; s/(\\+)$/\1\1/; s/^/"/; s/$/"/'
+}
+
 # exp output dir
 output_dir="./outputs"
 log_file="${output_dir}/log.txt"
@@ -85,8 +92,8 @@ torchrun \
 "${train_tool}" \
 ++model="${model_name_or_model_dir}" \
 ++trust_remote_code=true \
-++train_data_set_list="${train_data}" \
-++valid_data_set_list="${val_data}" \
+++train_data_set_list="$(hydra_path "$train_data")" \
+++valid_data_set_list="$(hydra_path "$val_data")" \
 ++dataset_conf.data_split_num=1 \
 ++dataset_conf.batch_sampler="BatchSampler" \
 ++dataset_conf.batch_size=6000  \
@@ -101,6 +108,6 @@ torchrun \
 ++train_conf.keep_nbest_models=20 \
 ++train_conf.avg_nbest_model=10 \
 ++train_conf.use_deepspeed=false \
-++train_conf.deepspeed_config="${deepspeed_config}" \
+++train_conf.deepspeed_config="$(hydra_path "$deepspeed_config")" \
 ++optim_conf.lr=0.0002 \
 ++output_dir="${output_dir}" &> "${log_file}"

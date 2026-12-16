@@ -48,9 +48,9 @@ class FinetuneLauncherTest(unittest.TestCase):
         self.assertEqual(args[0], "0,1")
         self.assertEqual(args[args.index("--nproc_per_node") + 1], "2")
         self.assertIn(str(self.tool), args)
-        self.assertIn(f"++train_data_set_list={self.train}", args)
-        self.assertIn(f"++valid_data_set_list={self.val}", args)
-        self.assertIn(f"++train_conf.deepspeed_config={self.root}/deepspeed_conf/ds_stage1.json", args)
+        self.assertIn(f'++train_data_set_list="{self.train}"', args)
+        self.assertIn(f'++valid_data_set_list="{self.val}"', args)
+        self.assertIn(f'++train_conf.deepspeed_config="{self.root}/deepspeed_conf/ds_stage1.json"', args)
 
     def test_overrides_with_spaces(self):
         train = self.train.rename(self.data / "training set.jsonl")
@@ -67,8 +67,17 @@ class FinetuneLauncherTest(unittest.TestCase):
         for flag, value in [("--nproc_per_node", "1"), ("--nnodes", "2"), ("--node_rank", "1")]:
             self.assertEqual(args[args.index(flag) + 1], value)
         self.assertIn(str(trainer), args)
-        self.assertIn(f"++train_data_set_list={train}", args)
-        self.assertIn(f"++valid_data_set_list={val}", args)
+        self.assertIn(f'++train_data_set_list="{train}"', args)
+        self.assertIn(f'++valid_data_set_list="{val}"', args)
+
+    def test_hydra_receives_quoted_string_paths(self):
+        train = self.train.rename(self.data / '训练集 (一期).jsonl')
+        val = self.val.rename(self.data / '評価 "A,B".jsonl')
+        result = self.launch(TRAIN_DATA=str(train), VAL_DATA=str(val))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        args = (self.root / "args").read_text().splitlines()
+        self.assertIn(f'++train_data_set_list="{train}"', args)
+        self.assertIn(f'++valid_data_set_list="{self.data}/評価 \\"A,B\\".jsonl"', args)
 
     def test_legacy_train_script_next_to_funasr(self):
         self.tool.rename(self.bin / "funasr")
