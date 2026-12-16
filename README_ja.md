@@ -324,8 +324,8 @@ docker run --rm --gpus all -p 50000:50000 -v sensevoice-models:/models sensevoic
 ### トレーニング環境のインストール
 
 ```shell
-git clone https://github.com/modelscope/FunASR.git && cd FunASR
-pip3 install -e ./
+python -m pip install -r requirements.txt funasr==1.4.29
+command -v sensevoice2jsonl funasr-train-ds torchrun
 ```
 
 ### データ準備
@@ -388,31 +388,47 @@ BAC009S0916W0489 <|Speech|>
 asr_example_cn_en <|Speech|>
 ID0012W0014 <|Speech|>
 ```
-`コマンド`
-```shell
-# wav.scp、text.txt、text_language.txt、emo_target.txt、event_target.txt から train.jsonl と val.jsonl を生成します
-sensevoice2jsonl \
-++scp_file_list='["../../../data/list/train_wav.scp", "../../../data/list/train_text.txt", "../../../data/list/train_text_language.txt", "../../../data/list/train_emo.txt", "../../../data/list/train_event.txt"]' \
-++data_type_list='["source", "target", "text_language", "emo_target", "event_target"]' \
-++jsonl_file_out="../../../data/list/train.jsonl"
+
+SenseVoice のリポジトリ直下の `data/` に上記の 5 ファイルを置きます。検証用には別の音声を用意し、ファイル名の先頭を `train_` から `val_` に変えます。サンプルの URL をローカル音声の絶対パスに置き換え、各セット内で録音 ID を一致させてください。次の 2 つの変換方法から 1 つを選びます。5 ファイルがそろっている場合は次のコマンドを実行します。
+
+```bash
+(
+  set -e
+  for split in train val; do
+    sensevoice2jsonl \
+      ++scp_file_list="[data/${split}_wav.scp,data/${split}_text.txt,data/${split}_text_language.txt,data/${split}_emo.txt,data/${split}_event.txt]" \
+      ++data_type_list="[source,target,text_language,emo_target,event_target]" \
+      ++jsonl_file_out="data/${split}.jsonl"
+  done
+)
 ```
-`train_text_language.txt`、`train_emo_target.txt`、`train_event_target.txt` がない場合、`SenseVoice` モデルを使用して言語、感情、およびイベントラベルが自動的に予測されます。
-```shell
-# wav.scp と text.txt から train.jsonl と val.jsonl を生成します
-sensevoice2jsonl \
-++scp_file_list='["../../../data/list/train_wav.scp", "../../../data/list/train_text.txt"]' \
-++data_type_list='["source", "target"]' \
-++jsonl_file_out="../../../data/list/train.jsonl"
+
+音声と書き起こしの 2 ファイルのみの場合、SenseVoice が言語、感情、イベントを推定します。学習前に推定結果を確認してください。
+
+```bash
+(
+  set -e
+  for split in train val; do
+    sensevoice2jsonl \
+      ++scp_file_list="[data/${split}_wav.scp,data/${split}_text.txt]" \
+      ++data_type_list="[source,target]" \
+      ++model_dir=iic/SenseVoiceSmall \
+      ++jsonl_file_out="data/${split}.jsonl"
+  done
+)
 ```
+
 </details>
 
 ### トレーニングの開始
 
-`finetune.sh`の`train_tool`を、前述のFunASRパス内の`funasr/bin/train_ds.py`の絶対パスに変更することを忘れないでください。
+両方のデータの変換が成功したら、SenseVoice のリポジトリ直下で実行します。`data/*_example.jsonl` は形式の例で、参照先の音声は同梱されていません。次のコマンドは GPU を 1 枚使います。
 
-```shell
-bash finetune.sh
+```bash
+CUDA_VISIBLE_DEVICES=0 TRAIN_DATA="$PWD/data/train.jsonl" VAL_DATA="$PWD/data/val.jsonl" bash finetune.sh
 ```
+
+別のファイルを使う場合は `TRAIN_DATA` と `VAL_DATA` を変更してください。GPU を 2 枚使う場合は `CUDA_VISIBLE_DEVICES=0,1` を指定します。スクリプトは `funasr-train-ds` を探します。必要に応じて `TRAIN_TOOL` に `funasr/bin/train_ds.py` の絶対パスを指定してください。
 
 ## WebUI
 

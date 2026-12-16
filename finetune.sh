@@ -1,11 +1,30 @@
+#!/usr/bin/env bash
 # Copyright FunASR (https://github.com/alibaba-damo-academy/FunASR). All Rights Reserved.
 #  MIT License  (https://opensource.org/licenses/MIT)
 
-workspace=`pwd`
+workspace="$PWD"
 
-# which gpu to train or finetune
-export CUDA_VISIBLE_DEVICES="0,1"
-gpu_num=$(echo $CUDA_VISIBLE_DEVICES | awk -F "," '{print NF}')
+# Set these in the environment to use a different device list or dataset.
+export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES-0,1}"
+train_data="${TRAIN_DATA-$workspace/data/train.jsonl}"
+val_data="${VAL_DATA-$workspace/data/val.jsonl}"
+
+# torchrun needs one worker per visible device. Preserve scheduler-provided UUIDs.
+device_id='(0|[1-9][0-9]*|GPU-[[:xdigit:]][[:xdigit:]-]*|MIG-(GPU-)?[[:xdigit:]][[:xdigit:]-]*(/[0-9]+/[0-9]+)?)'
+if [[ ! "$CUDA_VISIBLE_DEVICES" =~ ^$device_id(,$device_id)*$ ]]; then
+    echo "Set CUDA_VISIBLE_DEVICES to a comma-separated list of GPU IDs (for example 0 or 0,1)." >&2
+    exit 1
+fi
+IFS=, read -ra devices <<< "$CUDA_VISIBLE_DEVICES"
+seen=","
+for device in "${devices[@]}"; do
+    if [[ "$seen" == *",$device,"* ]]; then
+        echo "Duplicate GPU in CUDA_VISIBLE_DEVICES: $device" >&2
+        exit 1
+    fi
+    seen+="$device,"
+done
+gpu_num=${#devices[@]}
 
 # model_name from model_hub, or model_dir in local path
 
@@ -19,9 +38,34 @@ model_name_or_model_dir="iic/SenseVoiceSmall"
 #model_name_or_model_dir=${local_path_root}/${model_name_or_model_dir}
 
 
-# data dir, which contains: train.json, val.json
-train_data=${workspace}/data/train_example.jsonl
-val_data=${workspace}/data/val_example.jsonl
+# The *_example.jsonl files only illustrate the format.
+for manifest in "$train_data" "$val_data"; do
+    if [[ ! -f "$manifest" || ! -s "$manifest" || ! -r "$manifest" ]]; then
+        echo "Missing, empty or unreadable manifest: $manifest. Set TRAIN_DATA and VAL_DATA." >&2
+        exit 1
+    fi
+done
+if [[ "$train_data" -ef "$val_data" ]]; then
+    echo "TRAIN_DATA and VAL_DATA must point to different files." >&2
+    exit 1
+fi
+
+# Prefer the installed entry point, with support for older FunASR layouts.
+train_tool="${TRAIN_TOOL:-$(command -v funasr-train-ds)}"
+if [[ -z "$train_tool" ]] && command -v funasr >/dev/null; then
+    bin_dir=$(dirname "$(command -v funasr)")
+    for path in "$bin_dir/train_ds.py" "$bin_dir"/../lib/python*/site-packages/funasr/bin/train_ds.py; do
+        if [[ -f "$path" ]]; then
+            train_tool="$path"
+            break
+        fi
+    done
+fi
+if [[ ! -f "$train_tool" || ! -r "$train_tool" ]]; then
+    echo "Install FunASR or set TRAIN_TOOL to the path of funasr/bin/train_ds.py." >&2
+    exit 1
+fi
+echo "Using funasr trainer: ${train_tool}"
 
 # exp output dir
 output_dir="./outputs"
@@ -29,34 +73,16 @@ log_file="${output_dir}/log.txt"
 
 deepspeed_config=${workspace}/deepspeed_conf/ds_stage1.json
 
-mkdir -p ${output_dir}
+mkdir -p "${output_dir}" || exit 1
 echo "log_file: ${log_file}"
 
-DISTRIBUTED_ARGS="
-    --nnodes ${WORLD_SIZE:-1} \
-    --nproc_per_node $gpu_num \
-    --node_rank ${RANK:-0} \
-    --master_addr ${MASTER_ADDR:-127.0.0.1} \
-    --master_port ${MASTER_PORT:-26669}
-"
-
-echo $DISTRIBUTED_ARGS
-
-# funasr trainer path
-if [ -f `dirname $(which funasr)`/train_ds.py ]; then
-    train_tool=`dirname $(which funasr)`/train_ds.py
-elif [ -f `dirname $(which funasr)`/../lib/python*/site-packages/funasr/bin/train_ds.py ]; then
-    train_tool=`dirname $(which funasr)`/../lib/python*/site-packages/funasr/bin/train_ds.py
-else
-    echo "Error: train_ds.py not found in funasr bin directory."
-    exit 1
-fi
-ABSOLUTE_PATH=$(cd $(dirname $train_tool); pwd)
-train_tool=${ABSOLUTE_PATH}/train_ds.py
-echo "Using funasr trainer: ${train_tool}"
-
-torchrun $DISTRIBUTED_ARGS \
-${train_tool} \
+torchrun \
+    --nnodes "${WORLD_SIZE:-1}" \
+    --nproc_per_node "$gpu_num" \
+    --node_rank "${RANK:-0}" \
+    --master_addr "${MASTER_ADDR:-127.0.0.1}" \
+    --master_port "${MASTER_PORT:-26669}" \
+"${train_tool}" \
 ++model="${model_name_or_model_dir}" \
 ++trust_remote_code=true \
 ++train_data_set_list="${train_data}" \
@@ -75,6 +101,6 @@ ${train_tool} \
 ++train_conf.keep_nbest_models=20 \
 ++train_conf.avg_nbest_model=10 \
 ++train_conf.use_deepspeed=false \
-++train_conf.deepspeed_config=${deepspeed_config} \
+++train_conf.deepspeed_config="${deepspeed_config}" \
 ++optim_conf.lr=0.0002 \
-++output_dir="${output_dir}" &> ${log_file}
+++output_dir="${output_dir}" &> "${log_file}"
