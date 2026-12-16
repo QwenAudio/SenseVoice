@@ -263,45 +263,39 @@ print(text)
 ```
 
 ### Export and Test
-<details><summary>ONNX and Libtorch Export</summary>
+<details><summary>ONNX and LibTorch on CPU</summary>
+
+From the repository root, choose one demo. Both transcribe the same English recording and
+download the required files on first use.
 
 #### ONNX
-```python
-# pip3 install -U funasr funasr-onnx
-from pathlib import Path
-from funasr_onnx import SenseVoiceSmall
-from funasr_onnx.utils.postprocess_utils import rich_transcription_postprocess
 
-
-model_dir = "iic/SenseVoiceSmall"
-
-model = SenseVoiceSmall(model_dir, batch_size=10, quantize=True)
-
-# inference
-wav_or_scp = ["{}/.cache/modelscope/hub/{}/example/en.mp3".format(Path.home(), model_dir)]
-
-res = model(wav_or_scp, language="auto", use_itn=True)
-print([rich_transcription_postprocess(i) for i in res])
+```bash
+python -m pip install funasr-onnx==0.4.12 "modelscope>=1.38.1"
+python demo_onnx.py
 ```
-Note: ONNX model is exported to the original model directory.
 
-#### Libtorch
-```python
-from pathlib import Path
-from funasr_torch import SenseVoiceSmall
-from funasr_torch.utils.postprocess_utils import rich_transcription_postprocess
+[demo_onnx.py](./demo_onnx.py) loads the 241 MB quantized graph from
+[`iic/SenseVoiceSmall-onnx`](https://modelscope.cn/models/iic/SenseVoiceSmall-onnx) with
+`quantize=True`. It fetches only the tokenizer and sample from `iic/SenseVoiceSmall`.
+You can skip PyTorch and local export.
 
+#### LibTorch
 
-model_dir = "iic/SenseVoiceSmall"
-
-model = SenseVoiceSmall(model_dir, batch_size=10, device="cuda:0")
-
-wav_or_scp = ["{}/.cache/modelscope/hub/{}/example/en.mp3".format(Path.home(), model_dir)]
-
-res = model(wav_or_scp, language="auto", use_itn=True)
-print([rich_transcription_postprocess(i) for i in res])
+```bash
+python -m pip install -r requirements.txt funasr-torch==0.1.7
+python demo_libtorch.py
 ```
-Note: Libtorch model is exported to the original model directory.
+
+[demo_libtorch.py](./demo_libtorch.py) downloads `iic/SenseVoiceSmall` and exports
+`model.torchscript` on the first run. The model directory needs write access and about
+940 MB of extra space for this file.
+
+Check for `50 pieces of gold.` in the output. Both standalone runtimes use
+`textnorm="withitn"` for number formatting and punctuation. Try `textnorm="woitn"`
+to get `fifty pieces of gold` on this clip. The `use_itn` option belongs to the
+`AutoModel.generate` examples above.
+
 </details>
 
 ### Run on CPU / edge — llama.cpp / GGUF (no GPU, no Python)
