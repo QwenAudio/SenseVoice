@@ -246,6 +246,20 @@ python demo_onnx.py
 から約 241 MB の量子化済みモデルを読み込みます。`iic/SenseVoiceSmall` からは
 トークナイザーとサンプル音声だけを取得します。PyTorch のインストールやローカルでのエクスポートは不要です。
 
+[onnx-asr](https://github.com/istupakov/onnx-asr) で長い録音を区間ごとに文字起こしするには、
+[このリポジトリのアダプター](./demo_onnx_asr.py)を使います。まず英語のサンプルで試せます。
+
+```bash
+python -m pip install funasr-onnx==0.4.12 "modelscope>=1.38.1" "onnx-asr[hub]==0.13.0"
+python demo_onnx_asr.py --vad
+```
+
+手元の録音には `python demo_onnx_asr.py recording.wav --vad` を使います。`--vad` の初回使用時に
+[Silero VAD](https://huggingface.co/istupakov/silero-vad-onnx)（約 2.2 MB）をダウンロードします。
+各行には区間の開始時刻と終了時刻（秒）、認識結果が順に表示されます。30 秒以内の録音では `--vad` を省略できます。
+オフラインでは音声ファイルと `--model-dir DIR` を指定し、区間検出には `silero_vad.onnx` を含むディレクトリを
+`--vad-dir DIR` で指定してください。
+
 #### LibTorch
 
 ```bash
