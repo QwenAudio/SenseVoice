@@ -315,10 +315,26 @@ The short example needs no voice activity detector. For longer recordings, see [
 ## Service
 
 ### Deployment with FastAPI
-```shell
-export SENSEVOICE_DEVICE=cuda:0
-fastapi run --port 50000
+
+After installing the requirements, start the server from the repository root.
+The first start downloads SenseVoiceSmall if needed. `auto` uses CUDA when
+available and falls back to CPU. Set `SENSEVOICE_DEVICE=cpu` to force CPU.
+
+```bash
+export SENSEVOICE_DEVICE=auto
+python -m uvicorn api:app --host 127.0.0.1 --port 50000
 ```
+
+Wait for startup to finish. In a second terminal at the repository root,
+send the included six-second recording.
+
+```bash
+curl -fsS -F 'files=@runtime/llama.cpp/tests/sample.wav' http://127.0.0.1:50000/api/v1/asr
+```
+
+Look for `result[0].clean_text` in the JSON response. Replace the path after
+`@` to transcribe your own recording, or open [the local API docs](http://127.0.0.1:50000/docs)
+to choose a file in your browser.
 
 ## Finetune
 

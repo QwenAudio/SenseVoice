@@ -274,10 +274,25 @@ print([rich_transcription_postprocess(i) for i in res])
 ### 展開
 
 ### FastAPIを使った展開
-```shell
-export SENSEVOICE_DEVICE=cuda:0
-fastapi run --port 50000
+
+依存パッケージをインストールしてから、リポジトリのルートでサーバーを起動します。
+初回起動時には必要に応じて SenseVoiceSmall がダウンロードされます。
+`auto` は CUDA が使える場合は GPU、それ以外は CPU を使います。CPU を指定するには
+`SENSEVOICE_DEVICE=cpu` を設定します。
+
+```bash
+export SENSEVOICE_DEVICE=auto
+python -m uvicorn api:app --host 127.0.0.1 --port 50000
 ```
+
+起動が完了したら、別のターミナルでリポジトリのルートに移動し、付属の 6 秒間の音声を送信します。
+
+```bash
+curl -fsS -F 'files=@runtime/llama.cpp/tests/sample.wav' http://127.0.0.1:50000/api/v1/asr
+```
+
+応答の JSON で `result[0].clean_text` を確認してください。`@` の後のパスを自分の音声ファイルに
+置き換えるか、[ローカルの API ドキュメント](http://127.0.0.1:50000/docs) からファイルを選択できます。
 
 ### Docker でビルド
 

@@ -69,6 +69,28 @@ class ContainerContractTest(unittest.TestCase):
             readme,
         )
 
+    def test_local_api_server_uses_installed_dependencies(self):
+        requirements = (ROOT / "requirements.txt").read_text().splitlines()
+        for package in ("uvicorn", "python-multipart"):
+            self.assertIn(package, requirements)
+
+        command = "python -m uvicorn api:app --host 127.0.0.1 --port 50000"
+        for name in ("README.md", "README_zh.md", "README_ja.md", "CONTRIBUTING.md"):
+            with self.subTest(name=name):
+                guide = (ROOT / name).read_text(encoding="utf-8")
+                self.assertIn(command, guide)
+                self.assertNotIn("fastapi run --port", guide)
+
+    def test_local_api_example_uploads_a_bundled_recording(self):
+        sample = "runtime/llama.cpp/tests/sample.wav"
+        self.assertTrue((ROOT / sample).is_file())
+        for name in ("README.md", "README_zh.md", "README_ja.md"):
+            with self.subTest(name=name):
+                guide = (ROOT / name).read_text(encoding="utf-8")
+                self.assertIn("files=@" + sample, guide)
+                self.assertIn("http://127.0.0.1:50000/api/v1/asr", guide)
+                self.assertIn("result[0].clean_text", guide)
+
     def test_verified_docker_run_is_identical_across_docs(self):
         gpu = (
             "docker run --rm --gpus all -p 50000:50000 "

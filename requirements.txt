@@ -10,3 +10,5 @@ funasr>=1.3.26
 numpy<=1.26.4
 gradio
 fastapi>=0.111.1
+uvicorn
+python-multipart
