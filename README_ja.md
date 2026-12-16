@@ -29,6 +29,42 @@ SenseVoiceは、音声認識（ASR）、言語識別（LID）、音声感情認�
 > **公開済みcheckpointの範囲：** SenseVoiceSmallは中国語、広東語、英語、日本語、韓国語のASRと言語識別に対応し、感情・音声イベントタグも出力します。話者分離はFunASRが独立したFSMN-VADとCAM++を組み合わせるパイプライン機能であり、SenseVoiceSmall checkpoint自体の出力ではありません。
 
 <a name="核心功能"></a>
+<!-- qwen-audio-guide:start -->
+## Qwen Audio モデルガイド
+
+<table>
+<thead>
+<tr>
+<th align="left" scope="col" width="19%">分野</th>
+<th align="left" scope="col" width="81%">モデルリポジトリ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th align="left" scope="row">音声認識</th>
+<td><a href="https://github.com/QwenAudio/Fun-ASR">Fun-ASR</a>（<a href="https://github.com/QwenAudio/Fun-ASR">Fun-ASR-Nano</a>、<a href="https://github.com/QwenAudio/Fun-ASR">Fun-ASR-MLT-Nano</a>） · <strong><a href="https://github.com/QwenAudio/SenseVoice">SenseVoice</a></strong></td>
+</tr>
+<tr>
+<th align="left" scope="row">音声合成</th>
+<td><a href="https://github.com/QwenAudio/CosyVoice">CosyVoice model</a>（<a href="https://github.com/QwenAudio/CosyVoice">Fun-CosyVoice 3.0</a>、<a href="https://github.com/QwenAudio/CosyVoice">CosyVoice 2.0</a>、<a href="https://github.com/QwenAudio/CosyVoice">CosyVoice 1.0</a>）</td>
+</tr>
+<tr>
+<th align="left" scope="row">音声対話</th>
+<td><a href="https://github.com/QwenAudio/Fun-Audio-Chat">Fun-Audio-Chat</a></td>
+</tr>
+<tr>
+<th align="left" scope="row">音声理解・音声生成</th>
+<td><a href="https://github.com/QwenAudio/ThinkSound">ThinkSound</a> · <a href="https://github.com/QwenAudio/FunCineForge">FunCineForge</a> · <a href="https://github.com/QwenAudio/FunMusic">FunMusic</a> · <a href="https://github.com/QwenAudio/OmniAudio">OmniAudio</a></td>
+</tr>
+</tbody>
+</table>
+
+> [!NOTE]
+> **公式商用 API サービス** — 上記のオープンソースモデルに加え、チームは独自開発のクローズドソースのフラッグシップモデルも提供しています。用途に応じて、音声認識、音声合成、リアルタイム対話の API を選択できます。 <kbd>商用 API · 非公開</kbd>
+> - **商用モデルシリーズ：** 音声認識：[Qwen-Audio-3.1 ASR シリーズ](https://docs.qwencloud.com/developer-guides/speech/speech-to-text-models) · 音声合成：[Qwen-Audio-3.1 TTS シリーズ](https://docs.qwencloud.com/developer-guides/speech/tts-models) · リアルタイム対話：[Qwen-Audio-3.1 Realtime シリーズ](https://docs.qwencloud.com/developer-guides/speech/s2s-models)
+> - **API 接続・商用製品：** 有料 API ドキュメントは [QwenCloud](https://docs.qwencloud.com/developer-guides/getting-started/model-selection#speech) および [Alibaba Cloud Model Studio](https://www.alibabacloud.com/help/en/model-studio/models#speech)、商用アプリは [CosyVoice APP / PC / Studio](https://cosyvoice.net/?lang=en) <kbd>商用製品</kbd> をご覧ください。
+<!-- qwen-audio-guide:end -->
+
 # コア機能 🎯
 **SenseVoice**は、高精度な多言語音声認識、感情認識、および音声イベント検出に焦点を当てています。
 - **研究範囲と公開済みcheckpoint：** より広いSenseVoice研究では40万時間以上の学習データと50以上の言語対応が報告されています。公開済みのSenseVoiceSmall checkpointは中国語、広東語、英語、日本語、韓国語に対応し、下記のbenchmark比較は記載されたタスクと言語に限定されます。

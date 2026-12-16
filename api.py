@@ -2,11 +2,13 @@
 # export SENSEVOICE_DEVICE=cuda:1
 
 import re
-from fastapi import FastAPI, File, Form, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse
 from typing_extensions import Annotated
 from typing import List
 from enum import Enum
+import soundfile as sf
+import torch
 import torchaudio
 from model import SenseVoiceSmall
 from funasr.utils.postprocess_utils import rich_transcription_postprocess
@@ -53,6 +55,21 @@ async def root():
     """
 
 
+def _decode_upload(data: bytes):
+    try:
+        audio, sample_rate = torchaudio.load(BytesIO(data))
+    except (ImportError, RuntimeError):
+        # Recent torchaudio requires optional TorchCodec even for PCM WAV.
+        try:
+            samples, sample_rate = sf.read(BytesIO(data), dtype="float32", always_2d=True)
+        except sf.SoundFileError as error:
+            raise HTTPException(status_code=400, detail="Cannot decode audio. Upload a WAV or MP3 file.") from error
+        audio = torch.from_numpy(samples.T)  # channels, frames, as returned by torchaudio.load
+    if not audio.numel():
+        raise HTTPException(status_code=400, detail="The audio file is empty.")
+    return audio, sample_rate
+
+
 @app.post("/api/v1/asr")
 async def turn_audio_to_text(
     files: Annotated[List[UploadFile], File(description="wav or mp3 audios in 16KHz")],
@@ -62,8 +79,7 @@ async def turn_audio_to_text(
 ):
     audios = []
     for file in files:
-        file_io = BytesIO(await file.read())
-        data_or_path_or_list, audio_fs = torchaudio.load(file_io)
+        data_or_path_or_list, audio_fs = _decode_upload(await file.read())
 
         # transform to target sample
         if audio_fs != TARGET_FS:

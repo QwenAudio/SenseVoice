@@ -19,8 +19,10 @@ ENV PATH=/opt/sensevoice-venv/bin:$PATH
 # Copy only requirements first
 COPY requirements.txt /app/
 
-# Install dependencies (cached if requirements.txt didn't change)
-RUN python -m pip install --no-cache-dir -r requirements.txt
+# Upload decoding and resampling run on the CPU. Keep the base image's CUDA PyTorch for inference.
+RUN python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torchaudio==2.11.1+cpu && \
+    python -m pip install --no-cache-dir -r requirements.txt && \
+    python -c "import soundfile, torchaudio"
 
 # Now copy the rest of your code
 COPY . /app

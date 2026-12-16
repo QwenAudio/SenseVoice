@@ -291,6 +291,16 @@ def sequence_mask(lengths, maxlen=None, dtype=torch.float32, device=None):
     return mask.type(dtype).to(device) if device is not None else mask.type(dtype)
 
 
+def _prepare_frame_lengths(lengths: torch.Tensor, features: torch.Tensor, device=None):
+    """Keep frame indices exact when comparing padding and adding the query positions."""
+    if lengths.shape != (features.size(0),):
+        raise ValueError("Expected one frame count per input")
+    # Narrow integers can overflow and low-precision floats can round adjacent indices together.
+    dtype = torch.promote_types(lengths.dtype, torch.float32) if lengths.is_floating_point() else torch.long
+    lengths = lengths.to(device=device, dtype=dtype)
+    return lengths, (lengths >= 0) & (lengths <= features.size(1))
+
+
 class EncoderLayerSANM(nn.Module):
     def __init__(
         self,
@@ -547,9 +557,16 @@ class SenseVoiceEncoderSmall(nn.Module):
         self,
         xs_pad: torch.Tensor,
         ilens: torch.Tensor,
+        *,
+        validate_lengths: bool = True,
     ):
         """Embed positions in tensor."""
-        masks = sequence_mask(ilens, device=ilens.device)[:, None, :]
+        if validate_lengths:
+            # Keep the assertion in exported graphs. A failed device assertion
+            # would leave a direct caller's CUDA context unusable.
+            ilens, valid = _prepare_frame_lengths(ilens, xs_pad)
+            torch._assert_async(valid.all().cpu(), "Frame counts must be within the input time dimension")
+        masks = sequence_mask(ilens, maxlen=xs_pad.size(1), device=ilens.device)[:, None, :]
 
         xs_pad *= self.output_size() ** 0.5
 
@@ -790,6 +807,7 @@ class SenseVoiceSmall(nn.Module):
 
 
         meta_data = {}
+        valid_lengths = None
         if (
             isinstance(data_in, torch.Tensor) and kwargs.get("data_type", "sound") == "fbank"
         ):  # fbank
@@ -797,7 +815,13 @@ class SenseVoiceSmall(nn.Module):
             if len(speech.shape) < 3:
                 speech = speech[None, :, :]
             if speech_lengths is None:
-                speech_lengths = speech.shape[1]
+                speech_lengths = torch.full(
+                    (speech.size(0),), speech.size(1), dtype=torch.long, device=kwargs["device"]
+                )
+            else:
+                speech_lengths, valid_lengths = _prepare_frame_lengths(
+                    speech_lengths, speech, device=kwargs["device"]
+                )
         else:
             # extract fbank feats
             time1 = time.perf_counter()
@@ -818,9 +842,9 @@ class SenseVoiceSmall(nn.Module):
             meta_data["batch_data_time"] = (
                 speech_lengths.sum().item() * frontend.frame_shift * frontend.lfr_n / 1000
             )
+            speech_lengths = speech_lengths.to(device=kwargs["device"])
 
         speech = speech.to(device=kwargs["device"])
-        speech_lengths = speech_lengths.to(device=kwargs["device"])
 
         language = kwargs.get("language", "auto")
         language_query = self.embed(
@@ -839,17 +863,19 @@ class SenseVoiceSmall(nn.Module):
             torch.LongTensor([[self.textnorm_dict[textnorm]]]).to(speech.device)
         ).repeat(speech.size(0), 1, 1)
         speech = torch.cat((textnorm_query, speech), dim=1)
-        speech_lengths += 1
 
         event_emo_query = self.embed(torch.LongTensor([[1, 2]]).to(speech.device)).repeat(
             speech.size(0), 1, 1
         )
         input_query = torch.cat((language_query, event_emo_query), dim=1)
         speech = torch.cat((input_query, speech), dim=1)
-        speech_lengths += 3
+        speech_lengths = speech_lengths + 4
 
         # Encoder
-        encoder_out, encoder_out_lens = self.encoder(speech, speech_lengths)
+        # Check user-supplied lengths at the existing readback for decoding.
+        # Other registered encoders retain their two-argument interface.
+        encoder_kwargs = {"validate_lengths": False} if type(self.encoder) is SenseVoiceEncoderSmall else {}
+        encoder_out, encoder_out_lens = self.encoder(speech, speech_lengths, **encoder_kwargs)
         if isinstance(encoder_out, tuple):
             encoder_out = encoder_out[0]
 
@@ -858,6 +884,15 @@ class SenseVoiceSmall(nn.Module):
         if kwargs.get("ban_emo_unk", False):
             ctc_logits[:, :, self.emo_dict["unk"]] = -float("inf")
 
+        if valid_lengths is not None:
+            # A negative length cannot be a valid mask sum. Reject the entire
+            # batch before the first decode without another GPU synchronization.
+            lengths = encoder_out_lens.reshape(-1)
+            output_lengths = lengths.masked_fill(~valid_lengths.to(lengths.device), -1).tolist()
+            if -1 in output_lengths:
+                declared = data_lengths[output_lengths.index(-1)].item()
+                raise ValueError(f"Declared {declared} valid frames for an input with {data_in.size(-2)} frames")
+
         results = []
         b, n, d = encoder_out.size()
         if isinstance(key[0], (list, tuple)):
@@ -865,7 +900,8 @@ class SenseVoiceSmall(nn.Module):
         if len(key) < b:
             key = key * b
         for i in range(b):
-            x = ctc_logits[i, : encoder_out_lens[i].item(), :]
+            length = output_lengths[i] if valid_lengths is not None else encoder_out_lens[i].item()
+            x = ctc_logits[i, :length, :]
             yseq = x.argmax(dim=-1)
             yseq = torch.unique_consecutive(yseq, dim=-1)
 

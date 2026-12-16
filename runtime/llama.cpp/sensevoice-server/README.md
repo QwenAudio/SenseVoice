@@ -135,13 +135,28 @@ running the NN, and once `--vad-slot-ms` elapses with no audible chunk the open
 VAD state and session buffer are reset, so a connected-but-quiet client parks at
 ~0% CPU until the next speech burst.
 
-Try it with the bundled client (zero-dependency, stdlib socket RFC6455):
+With the local server above already running, try the bundled short-file
+probe from the repository root. It uses Python's standard library and sends
+the repository's mono 16 kHz PCM16 WAV in 200 ms chunks. For this short
+clip, request a single turn: the server decodes it when the client commits.
 
 ```bash
-# stream a 16k mono PCM16 WAV in 200 ms chunks; prints each completed transcript
-python3 runtime/llama.cpp/tests/stream_client.py 127.0.0.1 8040 audio_16k.wav 200
-# Oh sugar, you can run, you can taste, but weep both no, you love the thrill, so why not give in.
+python3 runtime/llama.cpp/tests/stream_client.py 127.0.0.1 8040 runtime/llama.cpp/tests/sample.wav 200 --single-turn
 ```
+
+The reference text for this sample is [我想问我在滨海新区有房](../tests/golden/sensevoice.txt).
+After sending commit, the probe waits up to 90 seconds for a segment
+completion. On success it exits 0 and prints the observed final segments
+together; an explicitly empty transcript may produce no text. A server
+error, premature close or missing completion exits nonzero with a diagnostic
+on stderr and no partial result on stdout. Check the exit code before using
+the text. Changing the host sends the audio there; use only an authorized server.
+
+Without `--single-turn`, the original server VAD mode is used. Its
+completions refer to segments, not the entire WAV. If a segment ended
+before commit and no further completion arrives, the probe cannot confirm
+that turn. For a whole-file result, use the HTTP transcription request above
+instead of retrying or treating partial segments as a complete transcript.
 
 ## Implementation notes
 

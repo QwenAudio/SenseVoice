@@ -30,6 +30,42 @@ SenseVoice 是具有音频理解能力的音频基础模型，包括语音识别
 
 <a name="核心功能"></a>
 
+<!-- qwen-audio-guide:start -->
+## Qwen Audio 模型导览
+
+<table>
+<thead>
+<tr>
+<th align="left" scope="col" width="19%">方向</th>
+<th align="left" scope="col" width="81%">模型仓库</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th align="left" scope="row">语音转文字</th>
+<td><a href="https://github.com/QwenAudio/Fun-ASR">Fun-ASR</a>（<a href="https://github.com/QwenAudio/Fun-ASR">Fun-ASR-Nano</a>、<a href="https://github.com/QwenAudio/Fun-ASR">Fun-ASR-MLT-Nano</a>） · <strong><a href="https://github.com/QwenAudio/SenseVoice">SenseVoice</a></strong></td>
+</tr>
+<tr>
+<th align="left" scope="row">文字转语音</th>
+<td><a href="https://github.com/QwenAudio/CosyVoice">CosyVoice model</a>（<a href="https://github.com/QwenAudio/CosyVoice">Fun-CosyVoice 3.0</a>、<a href="https://github.com/QwenAudio/CosyVoice">CosyVoice 2.0</a>、<a href="https://github.com/QwenAudio/CosyVoice">CosyVoice 1.0</a>）</td>
+</tr>
+<tr>
+<th align="left" scope="row">语音对话</th>
+<td><a href="https://github.com/QwenAudio/Fun-Audio-Chat">Fun-Audio-Chat</a></td>
+</tr>
+<tr>
+<th align="left" scope="row">音频理解与生成</th>
+<td><a href="https://github.com/QwenAudio/ThinkSound">ThinkSound</a> · <a href="https://github.com/QwenAudio/FunCineForge">FunCineForge</a> · <a href="https://github.com/QwenAudio/FunMusic">FunMusic</a> · <a href="https://github.com/QwenAudio/OmniAudio">OmniAudio</a></td>
+</tr>
+</tbody>
+</table>
+
+> [!NOTE]
+> **官方商业 API 服务** — 除上表中的开源模型外，团队还提供独立研发的闭源旗舰模型。你可以按任务选择语音识别、语音合成或实时对话 API。 <kbd>商用付费 API · 未开源</kbd>
+> - **商业模型系列：** 语音识别：[Qwen-Audio-3.1 ASR 系列](https://platform.qianwenai.com/docs/developer-guides/speech/speech-to-text-models) · 语音合成：[Qwen-Audio-3.1 TTS 系列](https://platform.qianwenai.com/docs/developer-guides/speech/tts-models) · 实时对话：[Qwen-Audio-3.1 Realtime 系列](https://platform.qianwenai.com/docs/developer-guides/speech/s2s-models)
+> - **接入与商业产品：** 付费 API 文档见 [千问 AI 平台](https://platform.qianwenai.com/docs/developer-guides/getting-started/model-selection#%E8%AF%AD%E9%9F%B3) 与 [阿里云百炼](https://help.aliyun.com/zh/model-studio/models#%E8%AF%AD%E9%9F%B3)；终端商业应用见 [CosyVoice APP / PC / Studio](https://cosyvoice.net.cn/?lang=zh-CN) <kbd>商业产品</kbd>。
+<!-- qwen-audio-guide:end -->
+
 # 核心功能 🎯
 
 **SenseVoice** 专注于高精度多语言语音识别、情感辨识和音频事件检测。
@@ -281,14 +317,11 @@ print([rich_transcription_postprocess (i) for i in res])
 
 ### CPU/边缘端运行：llama.cpp / GGUF（无需 GPU，无需 Python）
 
-SenseVoice 可以作为**单个自包含二进制**运行。这个路径类似 Whisper 的 whisper.cpp，但在中文与粤语场景下更适合 SenseVoice；运行时内置 FSMN-VAD，无需 Python 环境。
+[用 CPU 转写仓库自带的一段中文录音](./runtime/llama.cpp/README.md#your-first-transcript)。按教程编译 C++ 识别程序，准备一个 SenseVoiceSmall F16 GGUF 权重文件，再把输出与仓库提供的参考文本比较。识别程序不需要 Python；教程中可选的下载工具才用到它。
 
-```bash
-bash runtime/llama.cpp/download-funasr-model.sh sensevoice ./gguf
-llama-funasr-sensevoice -m ./gguf/sensevoice-small-f16.gguf --vad ./gguf/fsmn-vad.gguf -a audio.wav
-```
+这段短录音不需要语音活动检测（VAD）模型。要先把长录音分成语音片段，可看[何时添加 VAD](./runtime/llama.cpp/README.md#when-to-add-vad)；应用需要通过 HTTP 或 WebSocket 发送音频时，请看[服务接入指南](./runtime/llama.cpp/sensevoice-server/README.md)。
 
-**预编译二进制：** [Releases](https://github.com/QwenAudio/SenseVoice/releases) · **下载与快速开始：** [funasr.com/llama-cpp](https://www.funasr.com/llama-cpp.html) · **GGUF 模型：** [Hugging Face](https://huggingface.co/FunAudioLLM/SenseVoiceSmall-GGUF) · **文档与 benchmark：** [runtime/llama.cpp/](./runtime/llama.cpp/)
+[发行版本](https://github.com/QwenAudio/SenseVoice/releases) · [GGUF 权重](https://huggingface.co/FunAudioLLM/SenseVoiceSmall-GGUF) · [FunASR GGUF 指南](https://www.funasr.com/llama-cpp.html) · [CPU 基准测试](./runtime/llama.cpp/BENCHMARKS.md)
 
 ### 部署
 
