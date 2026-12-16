@@ -484,6 +484,8 @@ bash finetune.sh
 python webui.py
 ```
 
+Open the local URL, choose the `en` example and click **Start** to transcribe it. The WebUI uses available clips from the SenseVoiceSmall model download (`zh`, `yue`, `en`, `ja`, `ko`). If your copy has no examples, upload a recording or use the microphone.
+
 <div align="center"><img src="image/webui.png" width="700"/> </div>
 
 
