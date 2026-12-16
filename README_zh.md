@@ -485,6 +485,8 @@ bash finetune.sh
 python webui.py
 ```
 
+打开终端显示的本地网址，选择 `en` 示例，点击 **Start** 即可转写。页面会列出 SenseVoiceSmall 模型目录中已有的示例（`zh`、`yue`、`en`、`ja`、`ko`）。如果没有示例，可上传录音或使用麦克风。
+
 <div align="center"><img src="image/webui.png" width="700"/> </div>
 
 ## 优秀三方工作

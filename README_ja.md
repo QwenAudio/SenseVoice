@@ -406,6 +406,8 @@ bash finetune.sh
 python webui.py
 ```
 
+ターミナルに表示されたローカル URL を開き、`en` のサンプルを選んで **Start** をクリックすると、文字起こしが始まります。SenseVoiceSmall のモデルに同梱されているサンプル（`zh`、`yue`、`en`、`ja`、`ko`）が表示されます。サンプルがない場合は、録音ファイルをアップロードするか、マイクを使ってください。
+
 <div align="center"><img src="image/webui.png" width="700"/> </div>
 
 ## 注目すべきサードパーティの取り組み
