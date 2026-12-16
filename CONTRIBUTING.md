@@ -6,9 +6,7 @@ Thank you for your interest in contributing to SenseVoice! This guide will help 
 
 ### Prerequisites
 
-- Python 3.12 is recommended for this guide. The current `torch>=2.12.1` requirement
-  needs Python 3.10 or newer; Python 3.8 and 3.9 cannot satisfy the current
-  dependency set.
+- Use Python 3.12 for this guide. PyTorch 2.12.1 requires Python 3.10 or newer.
 - Git
 - (Optional) CUDA-compatible GPU for faster inference
 
@@ -54,15 +52,15 @@ model = AutoModel(
 )
 ```
 
-For the FastAPI server, also install the CLI dependencies. The base `fastapi`
-package in `requirements.txt` does not include the `fastapi` command's optional
-dependencies:
+To run the HTTP service on CPU, start it from the repository root.
 
 ```bash
-python -m pip install "fastapi[standard]"
 export SENSEVOICE_DEVICE=cpu
-fastapi run --port 50000
+python -m uvicorn api:app --host 127.0.0.1 --port 50000
 ```
+
+Once the model loads, [send the sample WAV](./README.md#deployment-with-fastapi)
+from a second terminal and check `result[0].clean_text`.
 
 ## How to Contribute
 
@@ -141,10 +139,8 @@ The released SenseVoiceSmall checkpoint is a non-autoregressive encoder-only mod
 - **Audio event labels**: `BGM`, `Speech`, `Applause`, `Laughter`, `Cry`, `Sneeze`, `Breath`, `Cough`
 - **Language identification** for Mandarin, English, Cantonese, Japanese, and Korean
 
-The broader SenseVoice research reports support for more than 50 languages; that is
-not the language support of the released SenseVoiceSmall checkpoint. See the
-[README](./README.md) for the distinction between research scope and released
-capabilities.
+The [README](./README.md) describes the broader SenseVoice research on more
+than 50 languages.
 
 The model uses a SANM (Self-Attention with Normalized Memory) encoder architecture with CTC decoding. Emotion and event labels are predicted from the first 4 encoder output tokens, while the remaining tokens produce the transcription.
 

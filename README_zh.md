@@ -327,10 +327,22 @@ print([rich_transcription_postprocess (i) for i in res])
 
 ### 使用 FastAPI 部署
 
-```shell
-export SENSEVOICE_DEVICE=cuda:0
-fastapi run --port 50000
+安装依赖后，在仓库根目录启动服务。首次启动时会按需下载 SenseVoiceSmall。
+`auto` 优先使用 CUDA，无可用 GPU 时使用 CPU。也可以设为 `SENSEVOICE_DEVICE=cpu`。
+
+```bash
+export SENSEVOICE_DEVICE=auto
+python -m uvicorn api:app --host 127.0.0.1 --port 50000
 ```
+
+等待服务启动完成，在另一个终端进入仓库根目录，发送自带的六秒录音。
+
+```bash
+curl -fsS -F 'files=@runtime/llama.cpp/tests/sample.wav' http://127.0.0.1:50000/api/v1/asr
+```
+
+在返回的 JSON 中查看 `result[0].clean_text`。把 `@` 后的路径换成自己的录音，
+也可以打开[本地 API 文档](http://127.0.0.1:50000/docs)在浏览器中选择文件。
 
 ### 使用 Docker 构建
 
