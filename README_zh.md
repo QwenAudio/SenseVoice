@@ -285,6 +285,18 @@ python demo_onnx.py
 中约 241 MB 的量化模型，仅从 `iic/SenseVoiceSmall` 获取分词器和示例录音。
 无需安装 PyTorch 或在本地导出模型。
 
+要用 [onnx-asr](https://github.com/istupakov/onnx-asr) 分段转写长录音，可先用[本仓库的适配示例](./demo_onnx_asr.py)试跑英文样本。
+
+```bash
+python -m pip install funasr-onnx==0.4.12 "modelscope>=1.38.1" "onnx-asr[hub]==0.13.0"
+python demo_onnx_asr.py --vad
+```
+
+转写自己的录音时，运行 `python demo_onnx_asr.py recording.wav --vad`。首次启用 `--vad` 会下载
+[Silero VAD](https://huggingface.co/istupakov/silero-vad-onnx)（约 2.2 MB）。每行依次显示片段开始秒数、结束秒数和文本。
+30 秒以内的短录音可省略 `--vad`。离线使用时传入本地录音和 `--model-dir DIR`，如需分段，再用
+`--vad-dir DIR` 指定含 `silero_vad.onnx` 的目录。
+
 #### LibTorch
 
 ```bash

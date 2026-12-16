@@ -280,6 +280,20 @@ python demo_onnx.py
 `quantize=True`. It fetches only the tokenizer and sample from `iic/SenseVoiceSmall`.
 You can skip PyTorch and local export.
 
+To transcribe longer recordings with [onnx-asr](https://github.com/istupakov/onnx-asr),
+use [the adapter in this repository](./demo_onnx_asr.py). Try the English clip first.
+
+```bash
+python -m pip install funasr-onnx==0.4.12 "modelscope>=1.38.1" "onnx-asr[hub]==0.13.0"
+python demo_onnx_asr.py --vad
+```
+
+For your own recording, run `python demo_onnx_asr.py recording.wav --vad`. The first use of
+`--vad` downloads [Silero VAD](https://huggingface.co/istupakov/silero-vad-onnx) (2.2 MB).
+Each line shows the segment start and end in seconds, then the transcript. Omit `--vad` for a
+single clip of up to 30 seconds. For offline use, pass a local recording, `--model-dir DIR`
+and optionally `--vad-dir DIR` containing `silero_vad.onnx`.
+
 #### LibTorch
 
 ```bash
