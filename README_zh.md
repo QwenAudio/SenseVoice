@@ -371,8 +371,8 @@ docker run --rm -e SENSEVOICE_DEVICE=cpu -p 50000:50000 -v sensevoice-models:/mo
 ### 安装训练环境
 
 ```shell
-git clone https://github.com/modelscope/FunASR.git && cd FunASR
-pip3 install -e ./
+python -m pip install -r requirements.txt funasr==1.4.29
+command -v sensevoice2jsonl funasr-train-ds torchrun
 ```
 
 ### 数据准备
@@ -398,7 +398,7 @@ pip3 install -e ./
 - `event_target`：音频文件的事件标签
 - `with_or_wo_itn`：标注文本中是否包含标点与逆文本正则化
 
-可以用指令 `sensevoice2jsonl` 从 train_wav.scp、train_text.txt、train_text_language.txt、train_emo_target.txt 和 train_event_target.txt 生成，准备过程如下：
+可以用指令 `sensevoice2jsonl` 从 train_wav.scp、train_text.txt、train_text_language.txt、train_emo.txt 和 train_event.txt 生成，准备过程如下：
 
 `train_text.txt`
 
@@ -426,7 +426,7 @@ ID0012W0014 https://isv-data.oss-cn-hangzhou.aliyuncs.com/ics/MaaS/ASR/test_audi
 
 `train_text_language.txt`
 
-左边为数据唯一 ID，需与 `train_text_language.txt` 中的 `ID` 一一对应
+左边为数据唯一 ID，需与 `train_wav.scp` 中的 `ID` 一一对应
 右边为音频文件的语种标签，支持 `<|zh|>`、`<|en|>`、`<|yue|>`、`<|ja|>` 和 `<|ko|>`，格式如下
 
 ```bash
@@ -438,7 +438,7 @@ ID0012W0014 <|en|>
 
 `train_emo.txt`
 
-左边为数据唯一 ID，需与 `train_emo.txt` 中的 `ID` 一一对应
+左边为数据唯一 ID，需与 `train_wav.scp` 中的 `ID` 一一对应
 右边为音频文件的情感标签，支持 `<|HAPPY|>`、`<|SAD|>`、`<|ANGRY|>`、`<|NEUTRAL|>`、`<|FEARFUL|>`、`<|DISGUSTED|>` 和 `<|SURPRISED|>`，格式如下
 
 ```bash
@@ -450,7 +450,7 @@ ID0012W0014 <|NEUTRAL|>
 
 `train_event.txt`
 
-左边为数据唯一 ID，需与 `train_event.txt` 中的 `ID` 一一对应
+左边为数据唯一 ID，需与 `train_wav.scp` 中的 `ID` 一一对应
 右边为音频文件的事件标签，支持 `<|BGM|>`、`<|Speech|>`、`<|Applause|>`、`<|Laughter|>`、`<|Cry|>`、`<|Sneeze|>`、`<|Breath|>` 和 `<|Cough|>`，格式如下
 
 ```bash
@@ -460,36 +460,46 @@ asr_example_cn_en <|Speech|>
 ID0012W0014 <|Speech|>
 ```
 
-`生成指令`
+在 SenseVoice 仓库根目录下，将上面五份列表放入 `data/`。另备独立验证集，把文件名前缀从 `train_` 换成 `val_`。请将示例网址替换为本地音频的绝对路径，同一数据集的各份列表按录音 ID 对齐。两种转换方式任选一种。备齐五份列表后运行以下命令。
 
-```shell
-# generate train.jsonl and val.jsonl from wav.scp, text.txt, text_language.txt, emo_target.txt, event_target.txt
-sensevoice2jsonl \
-++scp_file_list='["../../../data/list/train_wav.scp", "../../../data/list/train_text.txt", "../../../data/list/train_text_language.txt", "../../../data/list/train_emo.txt", "../../../data/list/train_event.txt"]' \
-++data_type_list='["source", "target", "text_language", "emo_target", "event_target"]' \
-++jsonl_file_out="../../../data/list/train.jsonl"
+```bash
+(
+  set -e
+  for split in train val; do
+    sensevoice2jsonl \
+      ++scp_file_list="[data/${split}_wav.scp,data/${split}_text.txt,data/${split}_text_language.txt,data/${split}_emo.txt,data/${split}_event.txt]" \
+      ++data_type_list="[source,target,text_language,emo_target,event_target]" \
+      ++jsonl_file_out="data/${split}.jsonl"
+  done
+)
 ```
 
-若无 train_text_language.txt、train_emo_target.txt 和 train_event_target.txt，则自动通过使用 `SenseVoice` 模型对语种、情感和事件打标。
+如果只有音频和转写文本两份列表，可以用 SenseVoice 预测语种、情感和事件标签。训练前请核对预测结果。
 
-```shell
-# generate train.jsonl and val.jsonl from wav.scp and text.txt
-sensevoice2jsonl \
-++scp_file_list='["../../../data/list/train_wav.scp", "../../../data/list/train_text.txt"]' \
-++data_type_list='["source", "target"]' \
-++jsonl_file_out="../../../data/list/train.jsonl" \
-++model_dir='iic/SenseVoiceSmall'
+```bash
+(
+  set -e
+  for split in train val; do
+    sensevoice2jsonl \
+      ++scp_file_list="[data/${split}_wav.scp,data/${split}_text.txt]" \
+      ++data_type_list="[source,target]" \
+      ++model_dir=iic/SenseVoiceSmall \
+      ++jsonl_file_out="data/${split}.jsonl"
+  done
+)
 ```
 
 </details>
 
 ### 启动训练
 
-注意修改 `finetune.sh` 中 `train_tool` 为你前面安装 FunASR 路径中 `funasr/bin/train_ds.py` 绝对路径
+两份数据都转换成功后，在 SenseVoice 仓库根目录启动训练。`data/*_example.jsonl` 仅展示格式，其中的录音未随仓库提供。以下命令使用一张 GPU。
 
-```shell
-bash finetune.sh
+```bash
+CUDA_VISIBLE_DEVICES=0 TRAIN_DATA="$PWD/data/train.jsonl" VAL_DATA="$PWD/data/val.jsonl" bash finetune.sh
 ```
+
+使用其他清单时，请修改 `TRAIN_DATA` 和 `VAL_DATA`。双卡可设为 `CUDA_VISIBLE_DEVICES=0,1`。脚本会查找 `funasr-train-ds`。如需指定训练入口，请把 `TRAIN_TOOL` 设为 `funasr/bin/train_ds.py` 的绝对路径。
 
 ## WebUI
 

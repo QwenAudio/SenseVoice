@@ -344,14 +344,6 @@ Look for `result[0].clean_text` in the JSON response. Replace the path after
 `@` to transcribe your own recording, or open [the local API docs](http://127.0.0.1:50000/docs)
 to choose a file in your browser.
 
-## Finetune
-
-### Requirements
-
-```shell
-git clone https://github.com/modelscope/FunASR.git && cd FunASR
-pip3 install -e ./
-```
 ## 🐳 Docker Support
 
 SenseVoice can be built and run using Docker to simplify setup, ensure reproducibility, and support both CPU and GPU inference.
@@ -385,7 +377,17 @@ Docker Compose builds the same image and keeps the model cache on the `sensevoic
 docker compose up --build
 # CPU is the default. Equivalent: SENSEVOICE_DEVICE=cpu docker compose up --build
 ```
-### Data prepare
+
+## Finetune
+
+### Requirements
+
+```shell
+python -m pip install -r requirements.txt funasr==1.4.29
+command -v sensevoice2jsonl funasr-train-ds torchrun
+```
+
+### Prepare training and validation data
 
 Data examples
 
@@ -464,33 +466,46 @@ asr_example_cn_en <|Speech|>
 ID0012W0014 <|Speech|>
 ```
 
-`Command`
-```shell
-# generate train.jsonl and val.jsonl from wav.scp, text.txt, text_language.txt, emo_target.txt, event_target.txt
-sensevoice2jsonl \
-++scp_file_list='["../../../data/list/train_wav.scp", "../../../data/list/train_text.txt", "../../../data/list/train_text_language.txt", "../../../data/list/train_emo.txt", "../../../data/list/train_event.txt"]' \
-++data_type_list='["source", "target", "text_language", "emo_target", "event_target"]' \
-++jsonl_file_out="../../../data/list/train.jsonl"
+From the SenseVoice repository root, put the five lists above in `data/`. Prepare a separate validation set with the same filenames starting with `val_` instead of `train_`. Replace the example URLs with absolute audio paths. Use matching IDs across the lists for each split. Choose one conversion method. Use this command if you have all five lists.
+
+```bash
+(
+  set -e
+  for split in train val; do
+    sensevoice2jsonl \
+      ++scp_file_list="[data/${split}_wav.scp,data/${split}_text.txt,data/${split}_text_language.txt,data/${split}_emo.txt,data/${split}_event.txt]" \
+      ++data_type_list="[source,target,text_language,emo_target,event_target]" \
+      ++jsonl_file_out="data/${split}.jsonl"
+  done
+)
 ```
 
-If there is no `train_text_language.txt`, `train_emo_target.txt` and `train_event_target.txt`, the language, emotion and event label will be predicted automatically by using the `SenseVoice` model.
-```shell
-# generate train.jsonl and val.jsonl from wav.scp and text.txt
-sensevoice2jsonl \
-++scp_file_list='["../../../data/list/train_wav.scp", "../../../data/list/train_text.txt"]' \
-++data_type_list='["source", "target"]' \
-++jsonl_file_out="../../../data/list/train.jsonl" \
-++model_dir='iic/SenseVoiceSmall'
+With only the audio and transcript lists, SenseVoice predicts language, emotion and event labels. Review these predictions before training.
+
+```bash
+(
+  set -e
+  for split in train val; do
+    sensevoice2jsonl \
+      ++scp_file_list="[data/${split}_wav.scp,data/${split}_text.txt]" \
+      ++data_type_list="[source,target]" \
+      ++model_dir=iic/SenseVoiceSmall \
+      ++jsonl_file_out="data/${split}.jsonl"
+  done
+)
 ```
+
 </details>
 
-### Finetune
+### Start training
 
-Ensure to modify the train_tool in finetune.sh to the absolute path of `funasr/bin/train_ds.py` from the FunASR installation directory you have set up earlier.
+Run from the SenseVoice repository root after both manifests are ready. The files in `data/*_example.jsonl` show the format only and reference recordings outside this repository. The command below selects one GPU.
 
-```shell
-bash finetune.sh
+```bash
+CUDA_VISIBLE_DEVICES=0 TRAIN_DATA="$PWD/data/train.jsonl" VAL_DATA="$PWD/data/val.jsonl" bash finetune.sh
 ```
+
+Use `TRAIN_DATA` and `VAL_DATA` for other manifest paths. To run on two GPUs, set `CUDA_VISIBLE_DEVICES=0,1`. The script looks for `funasr-train-ds`. To specify a trainer, set `TRAIN_TOOL` to the absolute path of `funasr/bin/train_ds.py`.
 
 ## WebUI
 
