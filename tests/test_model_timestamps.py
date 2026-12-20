@@ -3,6 +3,7 @@ import ast
 from pathlib import Path
 import unittest
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import torch
 from utils.ctc_alignment import ctc_forced_align
@@ -22,15 +23,19 @@ def load_class(name):
 
 
 def load_model_methods():
+    module = ast.parse(SOURCE.read_text())
     node = next(
-        node for node in ast.parse(SOURCE.read_text()).body
+        node for node in module.body
         if isinstance(node, ast.ClassDef) and node.name == "SenseVoiceSmall"
     )
     methods = [item for item in node.body if isinstance(item, ast.FunctionDef)
                and item.name in ("inference", "post")]
+    methods.extend(item for item in module.body
+                   if isinstance(item, ast.FunctionDef) and item.name == "_prepare_frame_lengths")
     namespace = {
         "torch": torch,
         "ctc_forced_align": ctc_forced_align,
+        "SenseVoiceEncoderSmall": None,
     }
     exec(compile(ast.Module(body=methods, type_ignores=[]), str(SOURCE), "exec"), namespace)
     return namespace
@@ -50,6 +55,41 @@ class PositionEncoderTest(unittest.TestCase):
         self.assertEqual(output.shape, speech.shape)
         self.assertTrue(torch.equal(output, encoder.forward(speech)))
         self.assertTrue(torch.equal(speech, torch.zeros_like(speech)))
+
+
+class FbankInputTest(unittest.TestCase):
+    """Check the lengths sent to the encoder without requiring a checkpoint."""
+
+    def test_batched_features_accept_omitted_and_reusable_lengths(self):
+        seen_lengths = []
+
+        def encode(speech, lengths):
+            seen_lengths.append(lengths.tolist())
+            return speech, lengths.int()
+
+        model = SimpleNamespace(
+            lid_dict={"zh": 0}, textnorm_dict={"woitn": 0}, blank_id=0,
+            embed=torch.nn.Embedding(3, 8), encoder=encode,
+            ctc=SimpleNamespace(log_softmax=lambda x: x.log_softmax(-1)),
+        )
+        inference = load_model_methods()["inference"]
+        features = torch.zeros(2, 1024, 8)
+        supplied_lengths = torch.tensor([32, 29])
+        for lengths, expected in [
+            (None, [1028, 1028]),
+            (supplied_lengths, [36, 33]),
+            (supplied_lengths, [36, 33]),
+            (torch.tensor([32, 125], dtype=torch.int8), [36, 129]),
+            (torch.tensor([256, 1024], dtype=torch.bfloat16), [260, 1028]),
+        ]:
+            with self.subTest(expected=expected):
+                inference(
+                    model, features, data_lengths=lengths, key=["a", "b"],
+                    tokenizer=SimpleNamespace(decode=lambda ids: ""),
+                    data_type="fbank", device="cpu", language="zh",
+                )
+                self.assertEqual(seen_lengths[-1], expected)
+        self.assertEqual(supplied_lengths.tolist(), [32, 29])
 
 
 class TimestampContractTest(unittest.TestCase):
@@ -95,11 +135,12 @@ class TimestampContractTest(unittest.TestCase):
         for item in range(2):
             for frame, token in enumerate([1, 2, 3, 4, 5, 0, 5, 0, 5, 0, 5, 0]):
                 logits[item, frame, token] = 10
+        log_softmax = Mock(return_value=logits)
         model = SimpleNamespace(
             lid_dict={"zh": 0}, textnorm_dict={"woitn": 0},
             embed=lambda ids: torch.zeros(*ids.shape, 8),
             encoder=lambda speech, lengths: (torch.zeros(2, 12, 8), torch.tensor([6, 12])),
-            ctc=SimpleNamespace(log_softmax=lambda x: logits, softmax=lambda x: logits.softmax(-1)),
+            ctc=SimpleNamespace(log_softmax=log_softmax, softmax=lambda x: logits.softmax(-1)),
             blank_id=0, ignore_id=-1,
         )
         model.post = lambda timestamps: methods["post"](model, timestamps)
@@ -117,6 +158,7 @@ class TimestampContractTest(unittest.TestCase):
         self.assertEqual(results[0]["timestamp"], [[0, 30]])
         self.assertEqual(results[1]["timestamp"], [[0, 30], [90, 150], [210, 270], [330, 390]])
         self.assertEqual(results[1]["words"], ["你"] * 4)
+        log_softmax.assert_called_once()
 
     def test_inference_returns_word_aligned_millisecond_pairs(self):
         methods = load_model_methods()

@@ -86,7 +86,7 @@ const CHUNK = RATE / 5;                       // 200 ms of PCM16 per append
 $("host").value = location.host || "127.0.0.1:8040";
 
 let ws = null, ac = null, srcNode = null, proc = null, stream = null, sending = false;
-let bufIn = [], outSamples = [], ratio = 1;
+let outSamples = [];
 let known = "", speaking = false, running = false;
 const transcript = $("transcript");
 
@@ -109,20 +109,14 @@ function renderInterim() {
                const c = document.createElement("span"); c.className = "cursor"; l.append(t, c); }
 }
 function commit(text) {
-  const finalText = text || known;
+  const finalText = text ?? known;
   known = "";
+  if (!finalText) { renderInterim(); return; }
   const l = ensureInterim();
   l.classList.remove("interim"); l.classList.add("final");
-  l.textContent = finalText || "";
+  l.textContent = finalText;
   ensureInterim();                                  // fresh line for the next sentence
   transcript.scrollTop = transcript.scrollHeight;
-}
-
-// The server sends either a suffix (prefix-stable) or the revised full text.
-function merge(knownText, delta) {
-  if (!delta) return knownText;
-  if (delta.startsWith(knownText)) return delta;    // full-text revision
-  return knownText + delta;                         // suffix append
 }
 
 function handleMsg(raw) {
@@ -141,7 +135,7 @@ function handleMsg(raw) {
       badge("bd_vad", "vad: idle"); setStatus("speech stopped");
       break;
     case "conversation.item.input_audio_transcription.delta":
-      known = merge(known, m.delta || "");
+      known = typeof m.transcript === "string" ? m.transcript : known + (m.delta || "");
       renderInterim();
       break;
     case "input_audio_buffer.committed":
@@ -149,7 +143,7 @@ function handleMsg(raw) {
       break;
     case "conversation.item.input_audio_transcription.completed":
       speaking = false; badge("bd_vad", "vad: idle");
-      commit(m.transcript || "");
+      commit(m.transcript);
       setStatus("line committed");
       log("final: " + (m.transcript || "").slice(0, 60));
       break;
@@ -163,15 +157,29 @@ function openSocket() {
   return new Promise((resolve, reject) => {
     const host = ($("host").value || "127.0.0.1:8040").trim();
     const url = (location.protocol === "https:" ? "wss://" : "ws://") + host + WS_PATH;
-    ws = new WebSocket(url);
-    ws.onopen = () => {
-      ws.send(JSON.stringify({ type: "session.update",
+    if (ws && ws.readyState === WebSocket.OPEN && ws.url === url) {
+      // Stop already queued a commit. Clear in order before sending new audio.
+      ws.send(JSON.stringify({ type: "input_audio_buffer.clear" }));
+      resolve();
+      return;
+    }
+    const previous = ws;
+    const socket = new WebSocket(url);
+    ws = socket;
+    if (previous) previous.close();
+    socket.onopen = () => {
+      socket.send(JSON.stringify({ type: "session.update",
         session: { turn_detection: { type: "server_vad" } } }));
       resolve();
     };
-    ws.onmessage = e => handleMsg(e.data);
-    ws.onclose = () => { badge("bd_ws", "ws: closed"); if (running) stop("socket closed"); };
-    ws.onerror = () => reject(new Error("WebSocket error — is the server running on " + host + "?"));
+    socket.onmessage = e => { if (socket === ws) handleMsg(e.data); };
+    socket.onclose = () => {
+      if (socket !== ws) return;
+      badge("bd_ws", "ws: closed");
+      if (running) stop("socket closed");
+      reject(new Error("WebSocket closed before recording started"));
+    };
+    socket.onerror = () => reject(new Error("WebSocket error — is the server running on " + host + "?"));
   });
 }
 
@@ -185,10 +193,12 @@ function int16Base64(samples) {
   }
   return btoa(String.fromCharCode.apply(null, bytes));
 }
-function sendChunk() {
-  if (!outSamples.length || ws.readyState !== 1) return;
-  const b64 = int16Base64(outSamples.splice(0, CHUNK));
-  ws.send(JSON.stringify({ type: "input_audio_buffer.append", audio: b64 }));
+function sendChunks(flush = false) {
+  if (ws.readyState !== WebSocket.OPEN) return;
+  while (outSamples.length >= CHUNK || (flush && outSamples.length)) {
+    const b64 = int16Base64(outSamples.splice(0, CHUNK));
+    ws.send(JSON.stringify({ type: "input_audio_buffer.append", audio: b64 }));
+  }
 }
 async function start() {
   if (running) return;
@@ -206,8 +216,17 @@ async function start() {
     log("mic error: " + e.name + " — " + e.message, true);
     ws.close(); $("btn").disabled = false; return;
   }
+  if (ws.readyState !== WebSocket.OPEN) {
+    stream.getTracks().forEach(t => t.stop());
+    stream = null;
+    $("btn").disabled = false;
+    setStatus("socket closed");
+    return;
+  }
   ac = new (window.AudioContext || window.webkitAudioContext)();
-  ratio = ac.sampleRate / RATE;
+  const inputRate = ac.sampleRate;
+  let bufIn = [], phase = 0;
+  outSamples = [];
   const src = ac.createMediaStreamSource(stream);
   srcNode = src;
   proc = ac.createScriptProcessor(4096, 1, 1);
@@ -217,13 +236,16 @@ async function start() {
     for (let i = 0; i < input.length; i++) { const a = input[i]; level += a * a; bufIn.push(a); }
     level = Math.sqrt(level / input.length);
     $("meter").style.width = Math.min(100, Math.round(level * 220)) + "%";
-    const n = Math.floor(bufIn.length / ratio);
+    // Keep the next interval's fractional start, in units of 1/RATE input samples.
+    const n = Math.floor((bufIn.length * RATE - phase) / inputRate);
     for (let k = 0; k < n; k++) {
-      const idx = Math.round((k + 0.5) * ratio - 0.5);
+      const idx = Math.floor((phase + (k + 0.5) * inputRate) / RATE);
       outSamples.push(bufIn[idx]);
     }
-    bufIn = bufIn.slice(n * ratio);
-    if (outSamples.length >= CHUNK) sendChunk();
+    const consumed = phase + n * inputRate;
+    bufIn = bufIn.slice(Math.floor(consumed / RATE));
+    phase = consumed % RATE;
+    sendChunks();
   };
   src.connect(proc); proc.connect(ac.destination);
   running = true; sending = true;
@@ -235,9 +257,9 @@ async function start() {
 function stop(reason) {
   if (!running) return;
   running = false;
-  if (outSamples.length) sendChunk();                    // flush trailing audio
+  sendChunks(true);
   try { ws.send(JSON.stringify({ type: "input_audio_buffer.commit" })); } catch (e) {}
-  if (proc) { proc.disconnect(); srcNode && srcNode.disconnect(); }
+  if (proc) { proc.onaudioprocess = null; proc.disconnect(); srcNode && srcNode.disconnect(); }
   if (stream) stream.getTracks().forEach(t => t.stop());
   if (ac) ac.close();
   proc = srcNode = stream = ac = null;

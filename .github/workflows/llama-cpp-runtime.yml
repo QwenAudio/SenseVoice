@@ -19,6 +19,26 @@ permissions:
   contents: read
 
 jobs:
+  browser-capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: node --test runtime/llama.cpp/tests/webui_capture.cjs
+
+  file-client:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: python3 -O runtime/llama.cpp/tests/test_stream_client.py -v
+
   build-and-test:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

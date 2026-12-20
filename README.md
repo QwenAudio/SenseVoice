@@ -5,6 +5,8 @@
 
 SenseVoice is a speech foundation model with multiple speech understanding capabilities, including automatic speech recognition (ASR),  spoken language identification (LID), speech emotion recognition (SER), and audio event detection (AED). 
 
+**Try six seconds of speech on your CPU.** On Linux or Apple silicon, [download the CLI](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6) and [transcribe the sample](https://www.funasr.com/en/llama-cpp.html#sensevoice-cpu). The Q8 model, voice activity detector and WAV total about 256 MB. Add `--srt` for subtitles. For a microphone, [build the live caption server](./runtime/llama.cpp/sensevoice-server/README.md#try-live-captions-on-cpu).
+
 <div align="center">  
 <img src="image/sensevoice2.png">
 </div>
@@ -14,7 +16,7 @@ SenseVoice is a speech foundation model with multiple speech understanding capab
 <div align="center">  
 <h4>
 <a href="https://www.funasr.com/en/"> Homepage </a>
-｜<a href="#What's News"> What's News </a>
+｜<a href="#updates"> What's New </a>
 ｜<a href="#Benchmarks"> Benchmarks </a>
 ｜<a href="#Install"> Install </a>
 ｜<a href="#Usage"> Usage </a>
@@ -44,6 +46,7 @@ Online Demo:
 - **Convenient Finetuning:** Provide convenient finetuning scripts and strategies, allowing users to easily address long-tail sample issues according to their business scenarios.
 - **Service Deployment:** Offer service deployment pipeline,  supporting multi-concurrent requests, with client-side languages including Python, C++, HTML, Java, and C#, among others.
 
+<a name="updates"></a>
 <a name="What's News"></a>
 # What's New 🔥
 - **Current deployment path:** install `funasr==1.4.14` for SenseVoice Python, OpenAI-compatible service, and container workflows. [Release notes](https://github.com/modelscope/FunASR/releases/tag/v1.4.14) · [SenseVoice releases](https://github.com/QwenAudio/SenseVoice/releases)
@@ -95,6 +98,7 @@ In the benchmark setup shown below, SenseVoiceSmall uses a non-autoregressive en
 </div>
 
 
+<a name="Install"></a>
 # Requirements
 
 ```shell
@@ -263,74 +267,87 @@ print(text)
 ```
 
 ### Export and Test
-<details><summary>ONNX and Libtorch Export</summary>
+<details><summary>ONNX and LibTorch on CPU</summary>
+
+From the repository root, choose one demo. Both transcribe the same English recording and
+download the required files on first use.
 
 #### ONNX
-```python
-# pip3 install -U funasr funasr-onnx
-from pathlib import Path
-from funasr_onnx import SenseVoiceSmall
-from funasr_onnx.utils.postprocess_utils import rich_transcription_postprocess
 
-
-model_dir = "iic/SenseVoiceSmall"
-
-model = SenseVoiceSmall(model_dir, batch_size=10, quantize=True)
-
-# inference
-wav_or_scp = ["{}/.cache/modelscope/hub/{}/example/en.mp3".format(Path.home(), model_dir)]
-
-res = model(wav_or_scp, language="auto", use_itn=True)
-print([rich_transcription_postprocess(i) for i in res])
+```bash
+python -m pip install funasr-onnx==0.4.12 "modelscope>=1.38.1"
+python demo_onnx.py
 ```
-Note: ONNX model is exported to the original model directory.
 
-#### Libtorch
-```python
-from pathlib import Path
-from funasr_torch import SenseVoiceSmall
-from funasr_torch.utils.postprocess_utils import rich_transcription_postprocess
+[demo_onnx.py](./demo_onnx.py) loads the 241 MB quantized graph from
+[`iic/SenseVoiceSmall-onnx`](https://modelscope.cn/models/iic/SenseVoiceSmall-onnx) with
+`quantize=True`. It fetches only the tokenizer and sample from `iic/SenseVoiceSmall`.
+You can skip PyTorch and local export.
 
+To transcribe longer recordings with [onnx-asr](https://github.com/istupakov/onnx-asr),
+use [the adapter in this repository](./demo_onnx_asr.py). Try the English clip first.
 
-model_dir = "iic/SenseVoiceSmall"
-
-model = SenseVoiceSmall(model_dir, batch_size=10, device="cuda:0")
-
-wav_or_scp = ["{}/.cache/modelscope/hub/{}/example/en.mp3".format(Path.home(), model_dir)]
-
-res = model(wav_or_scp, language="auto", use_itn=True)
-print([rich_transcription_postprocess(i) for i in res])
+```bash
+python -m pip install funasr-onnx==0.4.12 "modelscope>=1.38.1" "onnx-asr[hub]==0.13.0"
+python demo_onnx_asr.py --vad
 ```
-Note: Libtorch model is exported to the original model directory.
+
+For your own recording, run `python demo_onnx_asr.py recording.wav --vad`. The first use of
+`--vad` downloads [Silero VAD](https://huggingface.co/istupakov/silero-vad-onnx) (2.2 MB).
+Each line shows the segment start and end in seconds, then the transcript. Omit `--vad` for a
+single clip of up to 30 seconds. For offline use, pass a local recording, `--model-dir DIR`
+and optionally `--vad-dir DIR` containing `silero_vad.onnx`.
+
+#### LibTorch
+
+```bash
+python -m pip install -r requirements.txt funasr-torch==0.1.7
+python demo_libtorch.py
+```
+
+[demo_libtorch.py](./demo_libtorch.py) downloads `iic/SenseVoiceSmall` and exports
+`model.torchscript` on the first run. The model directory needs write access and about
+940 MB of extra space for this file.
+
+Check for `50 pieces of gold.` in the output. Both standalone runtimes use
+`textnorm="withitn"` for number formatting and punctuation. Try `textnorm="woitn"`
+to get `fifty pieces of gold` on this clip. The `use_itn` option belongs to the
+`AutoModel.generate` examples above.
+
 </details>
 
 ### Run on CPU / edge — llama.cpp / GGUF (no GPU, no Python)
 
-Run SenseVoice as a **single self-contained binary** — this is to SenseVoice what [whisper.cpp](https://github.com/ggml-org/whisper.cpp) is to Whisper, but with far stronger Chinese & Cantonese accuracy. Built-in FSMN-VAD, no Python at runtime.
+[Transcribe the bundled WAV on CPU](./runtime/llama.cpp/README.md#your-first-transcript). The guide builds the C++ recognizer, uses one SenseVoiceSmall F16 GGUF file, and compares the transcript with the supplied reference. Python is used by the optional download tool, not by the recognizer.
 
-```bash
-bash runtime/llama.cpp/download-funasr-model.sh sensevoice ./gguf
-llama-funasr-sensevoice -m ./gguf/sensevoice-small-f16.gguf --vad ./gguf/fsmn-vad.gguf -a audio.wav
-```
+The short example needs no voice activity detector. For longer recordings, see [when to add VAD](./runtime/llama.cpp/README.md#when-to-add-vad). For an application that sends audio over HTTP or WebSocket, use the [server guide](./runtime/llama.cpp/sensevoice-server/README.md).
 
-**Prebuilt binaries:** [Releases](https://github.com/QwenAudio/SenseVoice/releases) · **Download & quickstart:** [funasr.com/llama-cpp](https://www.funasr.com/llama-cpp.html) · **GGUF:** [Hugging Face](https://huggingface.co/FunAudioLLM/SenseVoiceSmall-GGUF) · **Docs & benchmarks:** [runtime/llama.cpp/](./runtime/llama.cpp/)
+[Releases](https://github.com/QwenAudio/SenseVoice/releases) · [GGUF weights](https://huggingface.co/FunAudioLLM/SenseVoiceSmall-GGUF) · [FunASR GGUF guide](https://www.funasr.com/llama-cpp.html) · [CPU benchmarks](./runtime/llama.cpp/BENCHMARKS.md)
 
 ## Service
 
 ### Deployment with FastAPI
-```shell
-export SENSEVOICE_DEVICE=cuda:0
-fastapi run --port 50000
+
+After installing the requirements, start the server from the repository root.
+The first start downloads SenseVoiceSmall if needed. `auto` uses CUDA when
+available and falls back to CPU. Set `SENSEVOICE_DEVICE=cpu` to force CPU.
+
+```bash
+export SENSEVOICE_DEVICE=auto
+python -m uvicorn api:app --host 127.0.0.1 --port 50000
 ```
 
-## Finetune
+Wait for startup to finish. In a second terminal at the repository root,
+send the included six-second recording.
 
-### Requirements
-
-```shell
-git clone https://github.com/modelscope/FunASR.git && cd FunASR
-pip3 install -e ./
+```bash
+curl -fsS -F 'files=@runtime/llama.cpp/tests/sample.wav' http://127.0.0.1:50000/api/v1/asr
 ```
+
+Look for `result[0].clean_text` in the JSON response. Replace the path after
+`@` to transcribe your own recording, or open [the local API docs](http://127.0.0.1:50000/docs)
+to choose a file in your browser.
+
 ## 🐳 Docker Support
 
 SenseVoice can be built and run using Docker to simplify setup, ensure reproducibility, and support both CPU and GPU inference.
@@ -364,7 +381,17 @@ Docker Compose builds the same image and keeps the model cache on the `sensevoic
 docker compose up --build
 # CPU is the default. Equivalent: SENSEVOICE_DEVICE=cpu docker compose up --build
 ```
-### Data prepare
+
+## Finetune
+
+### Requirements
+
+```shell
+python -m pip install -r requirements.txt funasr==1.4.29
+command -v sensevoice2jsonl funasr-train-ds torchrun
+```
+
+### Prepare training and validation data
 
 Data examples
 
@@ -443,33 +470,46 @@ asr_example_cn_en <|Speech|>
 ID0012W0014 <|Speech|>
 ```
 
-`Command`
-```shell
-# generate train.jsonl and val.jsonl from wav.scp, text.txt, text_language.txt, emo_target.txt, event_target.txt
-sensevoice2jsonl \
-++scp_file_list='["../../../data/list/train_wav.scp", "../../../data/list/train_text.txt", "../../../data/list/train_text_language.txt", "../../../data/list/train_emo.txt", "../../../data/list/train_event.txt"]' \
-++data_type_list='["source", "target", "text_language", "emo_target", "event_target"]' \
-++jsonl_file_out="../../../data/list/train.jsonl"
+From the SenseVoice repository root, put the five lists above in `data/`. Prepare a separate validation set with the same filenames starting with `val_` instead of `train_`. Replace the example URLs with absolute audio paths. Use matching IDs across the lists for each split. Choose one conversion method. Use this command if you have all five lists.
+
+```bash
+(
+  set -e
+  for split in train val; do
+    sensevoice2jsonl \
+      ++scp_file_list="[data/${split}_wav.scp,data/${split}_text.txt,data/${split}_text_language.txt,data/${split}_emo.txt,data/${split}_event.txt]" \
+      ++data_type_list="[source,target,text_language,emo_target,event_target]" \
+      ++jsonl_file_out="data/${split}.jsonl"
+  done
+)
 ```
 
-If there is no `train_text_language.txt`, `train_emo_target.txt` and `train_event_target.txt`, the language, emotion and event label will be predicted automatically by using the `SenseVoice` model.
-```shell
-# generate train.jsonl and val.jsonl from wav.scp and text.txt
-sensevoice2jsonl \
-++scp_file_list='["../../../data/list/train_wav.scp", "../../../data/list/train_text.txt"]' \
-++data_type_list='["source", "target"]' \
-++jsonl_file_out="../../../data/list/train.jsonl" \
-++model_dir='iic/SenseVoiceSmall'
+With only the audio and transcript lists, SenseVoice predicts language, emotion and event labels. Review these predictions before training.
+
+```bash
+(
+  set -e
+  for split in train val; do
+    sensevoice2jsonl \
+      ++scp_file_list="[data/${split}_wav.scp,data/${split}_text.txt]" \
+      ++data_type_list="[source,target]" \
+      ++model_dir=iic/SenseVoiceSmall \
+      ++jsonl_file_out="data/${split}.jsonl"
+  done
+)
 ```
+
 </details>
 
-### Finetune
+### Start training
 
-Ensure to modify the train_tool in finetune.sh to the absolute path of `funasr/bin/train_ds.py` from the FunASR installation directory you have set up earlier.
+Run from the SenseVoice repository root after both manifests are ready. The files in `data/*_example.jsonl` show the format only and reference recordings outside this repository. The command below selects one GPU.
 
-```shell
-bash finetune.sh
+```bash
+CUDA_VISIBLE_DEVICES=0 TRAIN_DATA="$PWD/data/train.jsonl" VAL_DATA="$PWD/data/val.jsonl" bash finetune.sh
 ```
+
+Use `TRAIN_DATA` and `VAL_DATA` for other manifest paths. To run on two GPUs, set `CUDA_VISIBLE_DEVICES=0,1`. The script looks for `funasr-train-ds`. To specify a trainer, set `TRAIN_TOOL` to the absolute path of `funasr/bin/train_ds.py`.
 
 ## WebUI
 
@@ -477,27 +517,56 @@ bash finetune.sh
 python webui.py
 ```
 
+Open the local URL, choose the `en` example and click **Start** to transcribe it. The WebUI uses available clips from the SenseVoiceSmall model download (`zh`, `yue`, `en`, `ja`, `ko`). If your copy has no examples, upload a recording or use the microphone.
+
 <div align="center"><img src="image/webui.png" width="700"/> </div>
 
 
 ## Remarkable Third-Party Work
 - Triton (GPU) Deployment Best Practices: Using Triton + TensorRT, tested with FP32, achieving an acceleration ratio of 526 on V100 GPU. FP16 support is in progress. [Repository](https://github.com/modelscope/FunASR/blob/main/runtime/triton_gpu/README.md)
 - Sherpa-onnx Deployment Best Practices: Supports using SenseVoice in 10 programming languages: C++, C, Python, C#, Go, Swift, Kotlin, Java, JavaScript, and Dart. Also supports deploying SenseVoice on platforms like iOS, Android, and Raspberry Pi. [Repository](https://k2-fsa.github.io/sherpa/onnx/sense-voice/index.html)
-- [Orca](https://github.com/stablyai/orca) integrates SenseVoice as local, offline speech-to-text through sherpa-onnx, with automatic Chinese, English, Japanese, Korean, and Cantonese detection on macOS, Linux, and Windows. The integration was [merged in #7436](https://github.com/stablyai/orca/pull/7436) and is available in the [v1.4.159-rc.1 prerelease](https://github.com/stablyai/orca/releases/tag/v1.4.159-rc.1); Orca v1.4.158 stable predates it.
+- [Orca](https://github.com/stablyai/orca) supports local dictation on macOS, Linux and Windows. Download the SenseVoice model in Orca before working offline. [v1.4.316](https://github.com/stablyai/orca/releases/tag/v1.4.316) uses GGUF with `transcribe-cpp` for non-streaming recognition. The [original sherpa-onnx integration](https://github.com/stablyai/orca/pull/7436) in the [v1.4.206 stable release](https://github.com/stablyai/orca/releases/tag/v1.4.206) supports automatic detection of Mandarin, Cantonese, English, Japanese and Korean.
 - [SenseVoice.cpp](https://github.com/lovemefan/SenseVoice.cpp). Inference of SenseVoice in pure C/C++ based on GGML, supporting 3-bit, 4-bit, 5-bit, 8-bit quantization, etc. with no third-party dependencies.
 - [streaming-sensevoice](https://github.com/pengzhendong/streaming-sensevoice) processes inference in chunks. To achieve pseudo-streaming, it employs a truncated attention mechanism, sacrificing some accuracy. Additionally, this technology supports CTC prefix beam search and hot-word boosting features.
 - [OmniSenseVoice](https://github.com/lifeiteng/OmniSenseVoice) is optimized for lightning-fast inference and batching process. 
 - [SenseVoice Hotword](https://www.modelscope.cn/models/dengcunqin/SenseVoiceSmall_hotword)，Neural Network Hotword Enhancement，[Contextualized End-to-End Speech Recognition with Contextual Phrase Prediction Network](https://mp.weixin.qq.com/s/1QkIvh8j7rrUjRyWOgAvdA)。
-## Ecosystem
+<!-- qwen-audio-guide:start -->
+## Qwen Audio Model Guide
 
-SenseVoice is part of the **FunAudioLLM** family:
+<table>
+<thead>
+<tr>
+<th align="left" scope="col" width="19%">Category</th>
+<th align="left" scope="col" width="81%">Model repositories</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th align="left" scope="row">Speech to Text</th>
+<td><a href="https://github.com/QwenAudio/Fun-ASR">Fun-ASR</a>（<a href="https://github.com/QwenAudio/Fun-ASR">Fun-ASR-Nano</a>、<a href="https://github.com/QwenAudio/Fun-ASR">Fun-ASR-MLT-Nano</a>） · <strong><a href="https://github.com/QwenAudio/SenseVoice">SenseVoice</a></strong></td>
+</tr>
+<tr>
+<th align="left" scope="row">Text to Speech</th>
+<td><a href="https://github.com/QwenAudio/CosyVoice">CosyVoice model</a>（<a href="https://github.com/QwenAudio/CosyVoice">Fun-CosyVoice 3.0</a>、<a href="https://github.com/QwenAudio/CosyVoice">CosyVoice 2.0</a>、<a href="https://github.com/QwenAudio/CosyVoice">CosyVoice 1.0</a>）</td>
+</tr>
+<tr>
+<th align="left" scope="row">Voice conversation</th>
+<td><a href="https://github.com/QwenAudio/Fun-Audio-Chat">Fun-Audio-Chat</a></td>
+</tr>
+<tr>
+<th align="left" scope="row">Audio Decisions &amp; Creation</th>
+<td><a href="https://github.com/QwenAudio/ThinkSound">ThinkSound</a> · <a href="https://github.com/QwenAudio/FunCineForge">FunCineForge</a> · <a href="https://github.com/QwenAudio/FunMusic">FunMusic</a> · <a href="https://github.com/QwenAudio/OmniAudio">OmniAudio</a></td>
+</tr>
+</tbody>
+</table>
 
-| Project | Description | Stars |
-|---------|-------------|-------|
-| [FunASR](https://github.com/modelscope/FunASR) | Industrial speech recognition toolkit — VAD, ASR, punctuation, diarization | [![](https://img.shields.io/github/stars/modelscope/FunASR?style=social)](https://github.com/modelscope/FunASR) |
-| [Fun-ASR](https://github.com/QwenAudio/Fun-ASR) | LLM-based ASR family — Nano for zh/en/ja + Chinese dialects; MLT-Nano for 31 languages | [![](https://img.shields.io/github/stars/QwenAudio/Fun-ASR?style=social)](https://github.com/QwenAudio/Fun-ASR) |
-| [CosyVoice](https://github.com/QwenAudio/CosyVoice) | Natural speech generation — multi-language, zero-shot cloning | [![](https://img.shields.io/github/stars/QwenAudio/CosyVoice?style=social)](https://github.com/QwenAudio/CosyVoice) |
-| [FunClip](https://github.com/modelscope/FunClip) | AI-powered video clipping with speech recognition | [![](https://img.shields.io/github/stars/modelscope/FunClip?style=social)](https://github.com/modelscope/FunClip) |
+<p><strong>Related tools</strong> · <a href="https://github.com/modelscope/FunASR">FunASR</a> · <a href="https://github.com/modelscope/FunClip">FunClip</a></p>
+
+> [!NOTE]
+> **Official commercial API services** — Alongside the open-source models above, the team offers independently developed, closed-source flagship models. Choose an API for speech recognition, speech synthesis, or real-time conversation. <kbd>Paid API · Closed-Source</kbd>
+> - **Commercial model series:** Speech recognition: [Qwen-Audio-3.1 ASR series](https://docs.qwencloud.com/developer-guides/speech/speech-to-text-models) · Speech synthesis: [Qwen-Audio-3.1 TTS series](https://docs.qwencloud.com/developer-guides/speech/tts-models) · Real-time conversation: [Qwen-Audio-3.1 Realtime series](https://docs.qwencloud.com/developer-guides/speech/s2s-models)
+> - **Paid API & Commercial Apps:** See API pricing and docs on [QwenCloud](https://docs.qwencloud.com/developer-guides/getting-started/model-selection#speech) and [Alibaba Cloud Model Studio](https://www.alibabacloud.com/help/en/model-studio/models#speech); try commercial apps at [CosyVoice APP, PC, and Studio](https://cosyvoice.net/?lang=en) <kbd>Commercial App</kbd>.
+<!-- qwen-audio-guide:end -->
 
 ## License
 

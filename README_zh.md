@@ -4,6 +4,8 @@
 
 SenseVoice 是具有音频理解能力的音频基础模型，包括语音识别（ASR）、语种识别（LID）、语音情感识别（SER）和声学事件分类（AEC）或声学事件检测（AED）。本项目提供 SenseVoice 模型的介绍以及在多个任务测试集上的 benchmark，以及体验模型所需的环境安装的与推理方式。
 
+**用 CPU 转写一段六秒录音。** 在 Linux 或搭载 Apple 芯片的 Mac 上，[下载命令行程序](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6)，再[按示例转写](https://www.funasr.com/llama-cpp.html#sensevoice-cpu)。Q8 模型、语音活动检测模型和录音共约 256 MB。加上 `--srt` 可生成字幕。如需麦克风实时字幕，请[从源码构建服务](./runtime/llama.cpp/sensevoice-server/README.md#try-live-captions-on-cpu)。
+
 <div align="center">  
 <img src="image/sensevoice2.png">
 </div>
@@ -12,7 +14,7 @@ SenseVoice 是具有音频理解能力的音频基础模型，包括语音识别
 <h4>
 <a href="https://www.funasr.com/"> Homepage </a>
 ｜<a href="#最新动态"> 最新动态 </a>
-｜<a href="#性能评测"> 性能评测 </a>
+｜<a href="#Benchmarks"> 性能评测 </a>
 ｜<a href="#环境安装"> 环境安装 </a>
 ｜<a href="#用法教程"> 用法教程 </a>
 ｜<a href="#联系我们"> 联系我们 </a>
@@ -29,6 +31,42 @@ SenseVoice 是具有音频理解能力的音频基础模型，包括语音识别
 > **已发布 checkpoint 范围：** SenseVoiceSmall 支持中文、粤语、英文、日文和韩文的 ASR 与语种识别，并输出情感和音频事件标签。说话人分离是 FunASR 组合独立 FSMN-VAD 与 CAM++ 的 pipeline 能力，并非 SenseVoiceSmall checkpoint 本身的输出。
 
 <a name="核心功能"></a>
+
+<!-- qwen-audio-guide:start -->
+## Qwen Audio 模型导览
+
+<table>
+<thead>
+<tr>
+<th align="left" scope="col" width="19%">方向</th>
+<th align="left" scope="col" width="81%">模型仓库</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th align="left" scope="row">语音转文字</th>
+<td><a href="https://github.com/QwenAudio/Fun-ASR">Fun-ASR</a>（<a href="https://github.com/QwenAudio/Fun-ASR">Fun-ASR-Nano</a>、<a href="https://github.com/QwenAudio/Fun-ASR">Fun-ASR-MLT-Nano</a>） · <strong><a href="https://github.com/QwenAudio/SenseVoice">SenseVoice</a></strong></td>
+</tr>
+<tr>
+<th align="left" scope="row">文字转语音</th>
+<td><a href="https://github.com/QwenAudio/CosyVoice">CosyVoice model</a>（<a href="https://github.com/QwenAudio/CosyVoice">Fun-CosyVoice 3.0</a>、<a href="https://github.com/QwenAudio/CosyVoice">CosyVoice 2.0</a>、<a href="https://github.com/QwenAudio/CosyVoice">CosyVoice 1.0</a>）</td>
+</tr>
+<tr>
+<th align="left" scope="row">语音对话</th>
+<td><a href="https://github.com/QwenAudio/Fun-Audio-Chat">Fun-Audio-Chat</a></td>
+</tr>
+<tr>
+<th align="left" scope="row">音频理解与生成</th>
+<td><a href="https://github.com/QwenAudio/ThinkSound">ThinkSound</a> · <a href="https://github.com/QwenAudio/FunCineForge">FunCineForge</a> · <a href="https://github.com/QwenAudio/FunMusic">FunMusic</a> · <a href="https://github.com/QwenAudio/OmniAudio">OmniAudio</a></td>
+</tr>
+</tbody>
+</table>
+
+> [!NOTE]
+> **官方商业 API 服务** — 除上表中的开源模型外，团队还提供独立研发的闭源旗舰模型。你可以按任务选择语音识别、语音合成或实时对话 API。 <kbd>商用付费 API · 未开源</kbd>
+> - **商业模型系列：** 语音识别：[Qwen-Audio-3.1 ASR 系列](https://platform.qianwenai.com/docs/developer-guides/speech/speech-to-text-models) · 语音合成：[Qwen-Audio-3.1 TTS 系列](https://platform.qianwenai.com/docs/developer-guides/speech/tts-models) · 实时对话：[Qwen-Audio-3.1 Realtime 系列](https://platform.qianwenai.com/docs/developer-guides/speech/s2s-models)
+> - **接入与商业产品：** 付费 API 文档见 [千问 AI 平台](https://platform.qianwenai.com/docs/developer-guides/getting-started/model-selection#%E8%AF%AD%E9%9F%B3) 与 [阿里云百炼](https://help.aliyun.com/zh/model-studio/models#%E8%AF%AD%E9%9F%B3)；终端商业应用见 [CosyVoice APP / PC / Studio](https://cosyvoice.net.cn/?lang=zh-CN) <kbd>商业产品</kbd>。
+<!-- qwen-audio-guide:end -->
 
 # 核心功能 🎯
 
@@ -233,71 +271,78 @@ Undo
 
 ### 导出与测试
 
-<details><summary>ONNX 与 Libtorch 导出 </summary>
+<details><summary>在 CPU 上运行 ONNX 和 LibTorch</summary>
+
+在仓库根目录任选一种方式，首次运行会下载所需文件。两个示例转写同一段英文录音。
 
 #### ONNX
 
-```python
-# pip3 install -U funasr funasr-onnx
-from pathlib import Path
-from funasr_onnx import SenseVoiceSmall
-from funasr_onnx.utils.postprocess_utils import rich_transcription_postprocess
-
-
-model_dir = "iic/SenseVoiceSmall"
-
-model = SenseVoiceSmall(model_dir, batch_size=10, quantize=True)
-
-# inference
-wav_or_scp = ["{}/.cache/modelscope/hub/{}/example/en.mp3".format(Path.home(), model_dir)]
-
-res = model(wav_or_scp, language="auto", use_itn=True)
-print([rich_transcription_postprocess(i) for i in res])
+```bash
+python -m pip install funasr-onnx==0.4.12 "modelscope>=1.38.1"
+python demo_onnx.py
 ```
 
-备注：ONNX 模型导出到原模型目录中
+[demo_onnx.py](./demo_onnx.py) 通过 `quantize=True` 加载
+[`iic/SenseVoiceSmall-onnx`](https://modelscope.cn/models/iic/SenseVoiceSmall-onnx)
+中约 241 MB 的量化模型，仅从 `iic/SenseVoiceSmall` 获取分词器和示例录音。
+无需安装 PyTorch 或在本地导出模型。
 
-#### Libtorch
+要用 [onnx-asr](https://github.com/istupakov/onnx-asr) 分段转写长录音，可先用[本仓库的适配示例](./demo_onnx_asr.py)试跑英文样本。
 
-```python
-from pathlib import Path
-from funasr_torch import SenseVoiceSmall
-from funasr_torch.utils.postprocess_utils import rich_transcription_postprocess
-
-
-model_dir = "iic/SenseVoiceSmall"
-
-model = SenseVoiceSmall(model_dir, batch_size=10, device="cuda:0")
-
-wav_or_scp = ["{}/.cache/modelscope/hub/{}/example/en.mp3".format(Path.home(), model_dir)]
-
-res = model(wav_or_scp, language="auto", use_itn=True)
-print([rich_transcription_postprocess (i) for i in res])
+```bash
+python -m pip install funasr-onnx==0.4.12 "modelscope>=1.38.1" "onnx-asr[hub]==0.13.0"
+python demo_onnx_asr.py --vad
 ```
 
-备注：Libtorch 模型导出到原模型目录中
+转写自己的录音时，运行 `python demo_onnx_asr.py recording.wav --vad`。首次启用 `--vad` 会下载
+[Silero VAD](https://huggingface.co/istupakov/silero-vad-onnx)（约 2.2 MB）。每行依次显示片段开始秒数、结束秒数和文本。
+30 秒以内的短录音可省略 `--vad`。离线使用时传入本地录音和 `--model-dir DIR`，如需分段，再用
+`--vad-dir DIR` 指定含 `silero_vad.onnx` 的目录。
+
+#### LibTorch
+
+```bash
+python -m pip install -r requirements.txt funasr-torch==0.1.7
+python demo_libtorch.py
+```
+
+[demo_libtorch.py](./demo_libtorch.py) 首次运行时下载 `iic/SenseVoiceSmall`，
+并在模型目录中导出 `model.torchscript`。请确保该目录可写，并为导出文件额外预留约 940 MB。
+
+检查输出中是否有 `50 pieces of gold.`。两个独立运行包均使用
+`textnorm="withitn"` 处理数字和标点。改成 `textnorm="woitn"` 后，
+这段录音的结果为 `fifty pieces of gold`。上文的 `AutoModel.generate` 示例使用 `use_itn`。
 
 </details>
 
 ### CPU/边缘端运行：llama.cpp / GGUF（无需 GPU，无需 Python）
 
-SenseVoice 可以作为**单个自包含二进制**运行。这个路径类似 Whisper 的 whisper.cpp，但在中文与粤语场景下更适合 SenseVoice；运行时内置 FSMN-VAD，无需 Python 环境。
+[用 CPU 转写仓库自带的一段中文录音](./runtime/llama.cpp/README.md#your-first-transcript)。按教程编译 C++ 识别程序，准备一个 SenseVoiceSmall F16 GGUF 权重文件，再把输出与仓库提供的参考文本比较。识别程序不需要 Python；教程中可选的下载工具才用到它。
 
-```bash
-bash runtime/llama.cpp/download-funasr-model.sh sensevoice ./gguf
-llama-funasr-sensevoice -m ./gguf/sensevoice-small-f16.gguf --vad ./gguf/fsmn-vad.gguf -a audio.wav
-```
+这段短录音不需要语音活动检测（VAD）模型。要先把长录音分成语音片段，可看[何时添加 VAD](./runtime/llama.cpp/README.md#when-to-add-vad)；应用需要通过 HTTP 或 WebSocket 发送音频时，请看[服务接入指南](./runtime/llama.cpp/sensevoice-server/README.md)。
 
-**预编译二进制：** [Releases](https://github.com/QwenAudio/SenseVoice/releases) · **下载与快速开始：** [funasr.com/llama-cpp](https://www.funasr.com/llama-cpp.html) · **GGUF 模型：** [Hugging Face](https://huggingface.co/FunAudioLLM/SenseVoiceSmall-GGUF) · **文档与 benchmark：** [runtime/llama.cpp/](./runtime/llama.cpp/)
+[发行版本](https://github.com/QwenAudio/SenseVoice/releases) · [GGUF 权重](https://huggingface.co/FunAudioLLM/SenseVoiceSmall-GGUF) · [FunASR GGUF 指南](https://www.funasr.com/llama-cpp.html) · [CPU 基准测试](./runtime/llama.cpp/BENCHMARKS.md)
 
 ### 部署
 
 ### 使用 FastAPI 部署
 
-```shell
-export SENSEVOICE_DEVICE=cuda:0
-fastapi run --port 50000
+安装依赖后，在仓库根目录启动服务。首次启动时会按需下载 SenseVoiceSmall。
+`auto` 优先使用 CUDA，无可用 GPU 时使用 CPU。也可以设为 `SENSEVOICE_DEVICE=cpu`。
+
+```bash
+export SENSEVOICE_DEVICE=auto
+python -m uvicorn api:app --host 127.0.0.1 --port 50000
 ```
+
+等待服务启动完成，在另一个终端进入仓库根目录，发送自带的六秒录音。
+
+```bash
+curl -fsS -F 'files=@runtime/llama.cpp/tests/sample.wav' http://127.0.0.1:50000/api/v1/asr
+```
+
+在返回的 JSON 中查看 `result[0].clean_text`。把 `@` 后的路径换成自己的录音，
+也可以打开[本地 API 文档](http://127.0.0.1:50000/docs)在浏览器中选择文件。
 
 ### 使用 Docker 构建
 
@@ -328,8 +373,8 @@ docker run --rm -e SENSEVOICE_DEVICE=cpu -p 50000:50000 -v sensevoice-models:/mo
 ### 安装训练环境
 
 ```shell
-git clone https://github.com/modelscope/FunASR.git && cd FunASR
-pip3 install -e ./
+python -m pip install -r requirements.txt funasr==1.4.29
+command -v sensevoice2jsonl funasr-train-ds torchrun
 ```
 
 ### 数据准备
@@ -355,7 +400,7 @@ pip3 install -e ./
 - `event_target`：音频文件的事件标签
 - `with_or_wo_itn`：标注文本中是否包含标点与逆文本正则化
 
-可以用指令 `sensevoice2jsonl` 从 train_wav.scp、train_text.txt、train_text_language.txt、train_emo_target.txt 和 train_event_target.txt 生成，准备过程如下：
+可以用指令 `sensevoice2jsonl` 从 train_wav.scp、train_text.txt、train_text_language.txt、train_emo.txt 和 train_event.txt 生成，准备过程如下：
 
 `train_text.txt`
 
@@ -383,7 +428,7 @@ ID0012W0014 https://isv-data.oss-cn-hangzhou.aliyuncs.com/ics/MaaS/ASR/test_audi
 
 `train_text_language.txt`
 
-左边为数据唯一 ID，需与 `train_text_language.txt` 中的 `ID` 一一对应
+左边为数据唯一 ID，需与 `train_wav.scp` 中的 `ID` 一一对应
 右边为音频文件的语种标签，支持 `<|zh|>`、`<|en|>`、`<|yue|>`、`<|ja|>` 和 `<|ko|>`，格式如下
 
 ```bash
@@ -395,7 +440,7 @@ ID0012W0014 <|en|>
 
 `train_emo.txt`
 
-左边为数据唯一 ID，需与 `train_emo.txt` 中的 `ID` 一一对应
+左边为数据唯一 ID，需与 `train_wav.scp` 中的 `ID` 一一对应
 右边为音频文件的情感标签，支持 `<|HAPPY|>`、`<|SAD|>`、`<|ANGRY|>`、`<|NEUTRAL|>`、`<|FEARFUL|>`、`<|DISGUSTED|>` 和 `<|SURPRISED|>`，格式如下
 
 ```bash
@@ -407,7 +452,7 @@ ID0012W0014 <|NEUTRAL|>
 
 `train_event.txt`
 
-左边为数据唯一 ID，需与 `train_event.txt` 中的 `ID` 一一对应
+左边为数据唯一 ID，需与 `train_wav.scp` 中的 `ID` 一一对应
 右边为音频文件的事件标签，支持 `<|BGM|>`、`<|Speech|>`、`<|Applause|>`、`<|Laughter|>`、`<|Cry|>`、`<|Sneeze|>`、`<|Breath|>` 和 `<|Cough|>`，格式如下
 
 ```bash
@@ -417,36 +462,46 @@ asr_example_cn_en <|Speech|>
 ID0012W0014 <|Speech|>
 ```
 
-`生成指令`
+在 SenseVoice 仓库根目录下，将上面五份列表放入 `data/`。另备独立验证集，把文件名前缀从 `train_` 换成 `val_`。请将示例网址替换为本地音频的绝对路径，同一数据集的各份列表按录音 ID 对齐。两种转换方式任选一种。备齐五份列表后运行以下命令。
 
-```shell
-# generate train.jsonl and val.jsonl from wav.scp, text.txt, text_language.txt, emo_target.txt, event_target.txt
-sensevoice2jsonl \
-++scp_file_list='["../../../data/list/train_wav.scp", "../../../data/list/train_text.txt", "../../../data/list/train_text_language.txt", "../../../data/list/train_emo.txt", "../../../data/list/train_event.txt"]' \
-++data_type_list='["source", "target", "text_language", "emo_target", "event_target"]' \
-++jsonl_file_out="../../../data/list/train.jsonl"
+```bash
+(
+  set -e
+  for split in train val; do
+    sensevoice2jsonl \
+      ++scp_file_list="[data/${split}_wav.scp,data/${split}_text.txt,data/${split}_text_language.txt,data/${split}_emo.txt,data/${split}_event.txt]" \
+      ++data_type_list="[source,target,text_language,emo_target,event_target]" \
+      ++jsonl_file_out="data/${split}.jsonl"
+  done
+)
 ```
 
-若无 train_text_language.txt、train_emo_target.txt 和 train_event_target.txt，则自动通过使用 `SenseVoice` 模型对语种、情感和事件打标。
+如果只有音频和转写文本两份列表，可以用 SenseVoice 预测语种、情感和事件标签。训练前请核对预测结果。
 
-```shell
-# generate train.jsonl and val.jsonl from wav.scp and text.txt
-sensevoice2jsonl \
-++scp_file_list='["../../../data/list/train_wav.scp", "../../../data/list/train_text.txt"]' \
-++data_type_list='["source", "target"]' \
-++jsonl_file_out="../../../data/list/train.jsonl" \
-++model_dir='iic/SenseVoiceSmall'
+```bash
+(
+  set -e
+  for split in train val; do
+    sensevoice2jsonl \
+      ++scp_file_list="[data/${split}_wav.scp,data/${split}_text.txt]" \
+      ++data_type_list="[source,target]" \
+      ++model_dir=iic/SenseVoiceSmall \
+      ++jsonl_file_out="data/${split}.jsonl"
+  done
+)
 ```
 
 </details>
 
 ### 启动训练
 
-注意修改 `finetune.sh` 中 `train_tool` 为你前面安装 FunASR 路径中 `funasr/bin/train_ds.py` 绝对路径
+两份数据都转换成功后，在 SenseVoice 仓库根目录启动训练。`data/*_example.jsonl` 仅展示格式，其中的录音未随仓库提供。以下命令使用一张 GPU。
 
-```shell
-bash finetune.sh
+```bash
+CUDA_VISIBLE_DEVICES=0 TRAIN_DATA="$PWD/data/train.jsonl" VAL_DATA="$PWD/data/val.jsonl" bash finetune.sh
 ```
+
+使用其他清单时，请修改 `TRAIN_DATA` 和 `VAL_DATA`。双卡可设为 `CUDA_VISIBLE_DEVICES=0,1`。脚本会查找 `funasr-train-ds`。如需指定训练入口，请把 `TRAIN_TOOL` 设为 `funasr/bin/train_ds.py` 的绝对路径。
 
 ## WebUI
 
@@ -454,13 +509,15 @@ bash finetune.sh
 python webui.py
 ```
 
+打开终端显示的本地网址，选择 `en` 示例，点击 **Start** 即可转写。页面会列出 SenseVoiceSmall 模型目录中已有的示例（`zh`、`yue`、`en`、`ja`、`ko`）。如果没有示例，可上传录音或使用麦克风。
+
 <div align="center"><img src="image/webui.png" width="700"/> </div>
 
 ## 优秀三方工作
 
 - Triton（GPU）部署最佳实践，triton + tensorrt，fp32 测试，V100 GPU 上加速比 526，fp16 支持中，[repo](https://github.com/modelscope/FunASR/blob/main/runtime/triton_gpu/README.md)
 - sherpa-onnx 部署最佳实践，支持在 10 种编程语言里面使用 SenseVoice, 即 C++, C, Python, C#, Go, Swift, Kotlin, Java, JavaScript, Dart. 支持在 iOS, Android, Raspberry Pi 等平台使用 SenseVoice，[repo](https://k2-fsa.github.io/sherpa/onnx/sense-voice/index.html)
-- [Orca](https://github.com/stablyai/orca) 已通过 sherpa-onnx 集成 SenseVoice 本地离线语音识别，支持在 macOS、Linux 和 Windows 上自动识别中文、英文、日文、韩文和粤语。该集成已在 [#7436](https://github.com/stablyai/orca/pull/7436) 合并，当前可通过 [v1.4.159-rc.1 预发布版](https://github.com/stablyai/orca/releases/tag/v1.4.159-rc.1) 使用；Orca v1.4.158 稳定版发布早于本次集成。
+- [Orca](https://github.com/stablyai/orca) 支持在 macOS、Linux 和 Windows 上本地听写。请在应用内先下载 SenseVoice 模型，再离线使用。[v1.4.316](https://github.com/stablyai/orca/releases/tag/v1.4.316) 通过 `transcribe-cpp` 加载 GGUF 模型，采用非流式识别。[v1.4.206 稳定版](https://github.com/stablyai/orca/releases/tag/v1.4.206) 使用[早期的 sherpa-onnx 实现](https://github.com/stablyai/orca/pull/7436)，可自动识别普通话、粤语、英语、日语和韩语。
 - [SenseVoice.cpp](https://github.com/lovemefan/SenseVoice.cpp) 基于GGML，在纯C/C++中推断SenseVoice，支持3位、4位、5位、8位量化等，无需第三方依赖。
 - [流式SenseVoice](https://github.com/pengzhendong/streaming-sensevoice)，通过分块（chunk）的方式进行推理，为了实现伪流式处理，采用了截断注意力机制（truncated attention），牺牲了部分精度。此外，该技术还支持CTC前缀束搜索（CTC prefix beam search）以及热词增强功能。
 - [OmniSenseVoice](https://github.com/lifeiteng/OmniSenseVoice) 轻量化推理库，支持batch推理。

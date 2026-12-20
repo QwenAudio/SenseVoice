@@ -1,9 +1,9 @@
 # coding=utf-8
 
 import os
-import librosa
-import base64
-import io
+from pathlib import Path
+
+import soundfile as sf
 import gradio as gr
 import re
 
@@ -192,28 +192,29 @@ def model_inference(input_wav, language, fs=16000):
 	return text
 
 
-audio_examples = [
-    ["example/zh.mp3", "zh"],
-    ["example/yue.mp3", "yue"],
-    ["example/en.mp3", "en"],
-    ["example/ja.mp3", "ja"],
-    ["example/ko.mp3", "ko"],
-    ["example/emo_1.wav", "auto"],
-    ["example/emo_2.wav", "auto"],
-    ["example/emo_3.wav", "auto"],
-    #["example/emo_4.wav", "auto"],
-    #["example/event_1.wav", "auto"],
-    #["example/event_2.wav", "auto"],
-    #["example/event_3.wav", "auto"],
-    ["example/rich_1.wav", "auto"],
-    ["example/rich_2.wav", "auto"],
-    #["example/rich_3.wav", "auto"],
-    ["example/longwav_1.wav", "auto"],
-    ["example/longwav_2.wav", "auto"],
-    ["example/longwav_3.wav", "auto"],
-    #["example/longwav_4.wav", "auto"],
-]
-
+def load_audio_examples(model_dir, local_dir):
+    """Prefer known local clips, then the recordings bundled with SenseVoiceSmall."""
+    languages = ("zh", "yue", "en", "ja", "ko")
+    optional = ("emo_1", "emo_2", "emo_3", "rich_1", "rich_2", "longwav_1", "longwav_2", "longwav_3")
+    clips = [(f"{lang}.mp3", lang) for lang in languages]
+    clips.extend((f"{name}.wav", "auto") for name in optional)
+    rows = []
+    for filename, language in clips:
+        candidates = [Path(local_dir) / filename]
+        if model_dir and language != "auto":
+            candidates.append(Path(model_dir) / "example" / filename)
+        for path in candidates:
+            if not path.is_file():
+                continue
+            try:
+                samples, rate = sf.read(path, dtype="int16")
+            except (OSError, RuntimeError, ValueError):
+                continue
+            if samples.size:
+                # Give Gradio PCM, so it needs neither cache directory access nor FFmpeg.
+                rows.append([(rate, samples), language])
+                break
+    return rows
 
 
 html_content = """
@@ -244,7 +245,12 @@ def launch():
 												  label="Language")
 				fn_button = gr.Button("Start", variant="primary")
 				text_outputs = gr.Textbox(label="Results")
-			gr.Examples(examples=audio_examples, inputs=[audio_inputs, language_inputs], examples_per_page=20)
+			audio_examples = load_audio_examples(getattr(model, "model_path", None), Path(__file__).parent / "example")
+			if audio_examples:
+				gr.Examples(
+					examples=audio_examples, inputs=[audio_inputs, language_inputs], examples_per_page=20,
+					cache_examples=False, run_on_click=False,
+				)
 		
 		fn_button.click(model_inference, inputs=[audio_inputs, language_inputs], outputs=text_outputs)
 

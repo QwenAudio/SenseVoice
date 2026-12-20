@@ -6,7 +6,7 @@ Thank you for your interest in contributing to SenseVoice! This guide will help 
 
 ### Prerequisites
 
-- Python 3.8 or higher
+- Use Python 3.12 for this guide. PyTorch 2.12.1 requires Python 3.10 or newer.
 - Git
 - (Optional) CUDA-compatible GPU for faster inference
 
@@ -29,7 +29,7 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 3. **Install dependencies:**
 
 ```bash
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
 4. **Verify the installation:**
@@ -43,6 +43,8 @@ python -c "from funasr import AutoModel; print('Installation successful')"
 If you don't have a GPU, you can run SenseVoice on CPU by setting the device to `"cpu"`:
 
 ```python
+from funasr import AutoModel
+
 model = AutoModel(
     model="iic/SenseVoiceSmall",
     trust_remote_code=True,
@@ -50,12 +52,15 @@ model = AutoModel(
 )
 ```
 
-For the FastAPI server:
+To run the HTTP service on CPU, start it from the repository root.
 
 ```bash
 export SENSEVOICE_DEVICE=cpu
-fastapi run --port 50000
+python -m uvicorn api:app --host 127.0.0.1 --port 50000
 ```
+
+Once the model loads, [send the sample WAV](./README.md#deployment-with-fastapi)
+from a second terminal and check `result[0].clean_text`.
 
 ## How to Contribute
 
@@ -127,12 +132,15 @@ SenseVoice/
 
 ## Understanding the Model
 
-SenseVoice is a non-autoregressive encoder-only model that outputs:
+The released SenseVoiceSmall checkpoint is a non-autoregressive encoder-only model that outputs:
 
-- **Speech transcription** (ASR) across 50+ languages
+- **Speech transcription** (ASR) for Mandarin, Cantonese, English, Japanese, and Korean
 - **Emotion labels**: `HAPPY`, `SAD`, `ANGRY`, `NEUTRAL`, `FEARFUL`, `DISGUSTED`, `SURPRISED`
 - **Audio event labels**: `BGM`, `Speech`, `Applause`, `Laughter`, `Cry`, `Sneeze`, `Breath`, `Cough`
 - **Language identification** for Mandarin, English, Cantonese, Japanese, and Korean
+
+The [README](./README.md) describes the broader SenseVoice research on more
+than 50 languages.
 
 The model uses a SANM (Self-Attention with Normalized Memory) encoder architecture with CTC decoding. Emotion and event labels are predicted from the first 4 encoder output tokens, while the remaining tokens produce the transcription.
 
