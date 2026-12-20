@@ -881,8 +881,6 @@ class SenseVoiceSmall(nn.Module):
 
         # c. Passed the encoder result and the beam search
         ctc_logits = self.ctc.log_softmax(encoder_out)
-        if kwargs.get("ban_emo_unk", False):
-            ctc_logits[:, :, self.emo_dict["unk"]] = -float("inf")
 
         if valid_lengths is not None:
             # A negative length cannot be a valid mask sum. Reject the entire
@@ -901,8 +899,11 @@ class SenseVoiceSmall(nn.Module):
             key = key * b
         for i in range(b):
             length = output_lengths[i] if valid_lengths is not None else encoder_out_lens[i].item()
-            x = ctc_logits[i, :length, :]
-            yseq = x.argmax(dim=-1)
+            decode_logits = ctc_logits[i, :length, :]
+            if kwargs.get("ban_emo_unk", False):
+                decode_logits = decode_logits.clone()
+                decode_logits[:, self.emo_dict["unk"]] = -float("inf")
+            yseq = decode_logits.argmax(dim=-1)
             yseq = torch.unique_consecutive(yseq, dim=-1)
 
             ibest_writer = None
@@ -933,7 +934,7 @@ class SenseVoiceSmall(nn.Module):
                     results.append({"key": key[i], "text": text, "timestamp": [], "words": []})
                     continue
 
-                logits_speech = self.ctc.log_softmax(encoder_out)[i, 4:encoder_out_lens[i].item(), :]
+                logits_speech = ctc_logits[i, 4:length].clone()
 
                 pred = logits_speech.argmax(-1).cpu()
                 logits_speech[pred==self.blank_id, self.blank_id] = 0

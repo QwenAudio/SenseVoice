@@ -3,6 +3,7 @@ import ast
 from pathlib import Path
 import unittest
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import torch
 from utils.ctc_alignment import ctc_forced_align
@@ -134,11 +135,12 @@ class TimestampContractTest(unittest.TestCase):
         for item in range(2):
             for frame, token in enumerate([1, 2, 3, 4, 5, 0, 5, 0, 5, 0, 5, 0]):
                 logits[item, frame, token] = 10
+        log_softmax = Mock(return_value=logits)
         model = SimpleNamespace(
             lid_dict={"zh": 0}, textnorm_dict={"woitn": 0},
             embed=lambda ids: torch.zeros(*ids.shape, 8),
             encoder=lambda speech, lengths: (torch.zeros(2, 12, 8), torch.tensor([6, 12])),
-            ctc=SimpleNamespace(log_softmax=lambda x: logits, softmax=lambda x: logits.softmax(-1)),
+            ctc=SimpleNamespace(log_softmax=log_softmax, softmax=lambda x: logits.softmax(-1)),
             blank_id=0, ignore_id=-1,
         )
         model.post = lambda timestamps: methods["post"](model, timestamps)
@@ -156,6 +158,7 @@ class TimestampContractTest(unittest.TestCase):
         self.assertEqual(results[0]["timestamp"], [[0, 30]])
         self.assertEqual(results[1]["timestamp"], [[0, 30], [90, 150], [210, 270], [330, 390]])
         self.assertEqual(results[1]["words"], ["你"] * 4)
+        log_softmax.assert_called_once()
 
     def test_inference_returns_word_aligned_millisecond_pairs(self):
         methods = load_model_methods()
