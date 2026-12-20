@@ -77,10 +77,10 @@ def ctc_forced_align(
     )
 
     path = torch.zeros((batch_size, input_time_size), device=device, dtype=torch.long)
-    non_empty = mask_lengths > 0
-    if non_empty.any():
-        end_states = padding_num + target_lengths * 2 - 1 + l1l2.argmax(dim=-1)
-        path[bsz_indices[non_empty], mask_lengths[non_empty] - 1] = end_states[non_empty]
+    end_states = padding_num + target_lengths * 2 - 1 + l1l2.argmax(dim=-1)
+    # A scalar input length can be shared by the batch. Empty items stay blank.
+    last = (mask_lengths - 1).clamp_min(0)
+    path[bsz_indices, last] = torch.where(mask_lengths > 0, end_states, 0)
 
     for t in range(input_time_size - 1, 0, -1):
         active = t < mask_lengths
