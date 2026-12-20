@@ -109,20 +109,14 @@ function renderInterim() {
                const c = document.createElement("span"); c.className = "cursor"; l.append(t, c); }
 }
 function commit(text) {
-  const finalText = text || known;
+  const finalText = text ?? known;
   known = "";
+  if (!finalText) { renderInterim(); return; }
   const l = ensureInterim();
   l.classList.remove("interim"); l.classList.add("final");
-  l.textContent = finalText || "";
+  l.textContent = finalText;
   ensureInterim();                                  // fresh line for the next sentence
   transcript.scrollTop = transcript.scrollHeight;
-}
-
-// The server sends either a suffix (prefix-stable) or the revised full text.
-function merge(knownText, delta) {
-  if (!delta) return knownText;
-  if (delta.startsWith(knownText)) return delta;    // full-text revision
-  return knownText + delta;                         // suffix append
 }
 
 function handleMsg(raw) {
@@ -141,7 +135,7 @@ function handleMsg(raw) {
       badge("bd_vad", "vad: idle"); setStatus("speech stopped");
       break;
     case "conversation.item.input_audio_transcription.delta":
-      known = merge(known, m.delta || "");
+      known = typeof m.transcript === "string" ? m.transcript : known + (m.delta || "");
       renderInterim();
       break;
     case "input_audio_buffer.committed":
@@ -149,7 +143,7 @@ function handleMsg(raw) {
       break;
     case "conversation.item.input_audio_transcription.completed":
       speaking = false; badge("bd_vad", "vad: idle");
-      commit(m.transcript || "");
+      commit(m.transcript);
       setStatus("line committed");
       log("final: " + (m.transcript || "").slice(0, 60));
       break;
@@ -163,15 +157,29 @@ function openSocket() {
   return new Promise((resolve, reject) => {
     const host = ($("host").value || "127.0.0.1:8040").trim();
     const url = (location.protocol === "https:" ? "wss://" : "ws://") + host + WS_PATH;
-    ws = new WebSocket(url);
-    ws.onopen = () => {
-      ws.send(JSON.stringify({ type: "session.update",
+    if (ws && ws.readyState === WebSocket.OPEN && ws.url === url) {
+      // Stop already queued a commit. Clear in order before sending new audio.
+      ws.send(JSON.stringify({ type: "input_audio_buffer.clear" }));
+      resolve();
+      return;
+    }
+    const previous = ws;
+    const socket = new WebSocket(url);
+    ws = socket;
+    if (previous) previous.close();
+    socket.onopen = () => {
+      socket.send(JSON.stringify({ type: "session.update",
         session: { turn_detection: { type: "server_vad" } } }));
       resolve();
     };
-    ws.onmessage = e => handleMsg(e.data);
-    ws.onclose = () => { badge("bd_ws", "ws: closed"); if (running) stop("socket closed"); };
-    ws.onerror = () => reject(new Error("WebSocket error — is the server running on " + host + "?"));
+    socket.onmessage = e => { if (socket === ws) handleMsg(e.data); };
+    socket.onclose = () => {
+      if (socket !== ws) return;
+      badge("bd_ws", "ws: closed");
+      if (running) stop("socket closed");
+      reject(new Error("WebSocket closed before recording started"));
+    };
+    socket.onerror = () => reject(new Error("WebSocket error — is the server running on " + host + "?"));
   });
 }
 
@@ -207,6 +215,13 @@ async function start() {
   } catch (e) {
     log("mic error: " + e.name + " — " + e.message, true);
     ws.close(); $("btn").disabled = false; return;
+  }
+  if (ws.readyState !== WebSocket.OPEN) {
+    stream.getTracks().forEach(t => t.stop());
+    stream = null;
+    $("btn").disabled = false;
+    setStatus("socket closed");
+    return;
   }
   ac = new (window.AudioContext || window.webkitAudioContext)();
   const inputRate = ac.sampleRate;
