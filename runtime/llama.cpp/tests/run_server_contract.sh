@@ -41,9 +41,18 @@ audio_limit_is_bounded() {
   "$SERVER" --max-audio-seconds 3601 2>&1 | grep -q 'between 1 and 3600'
 }
 
+streaming_options_are_documented() {
+  local help
+  help=$("$SERVER" --help 2>&1)
+  grep -q -- '--ws-idle-timeout-s <N>' <<<"$help" &&
+    grep -q -- '--vad-soft-split-ms <ms>' <<<"$help" &&
+    grep -q -- '--vad-soft-sil-ms <ms>' <<<"$help"
+}
+
 check "server binary name" has_server
 if has_server; then
   check "server help documents connection limit" help_has_connection_limit
+  check "server documents realtime scheduling options" streaming_options_are_documented
   check "server parses connection limit" connection_limit_is_parsed
   check "server bounds connection limit" connection_limit_is_bounded
   check "server documents audio limit" audio_limit_is_documented

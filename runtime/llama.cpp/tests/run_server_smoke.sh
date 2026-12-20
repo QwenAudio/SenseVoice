@@ -157,7 +157,7 @@ else
 fi
 
 if PYTHONPATH="$DIR" python3 - "$HOST" "$PORT" <<'PY'
-import sys
+import struct, sys
 from stream_client import OP_TEXT, WSClient
 
 ws = WSClient(sys.argv[1], int(sys.argv[2]), "/v1/realtime?intent=transcription")
@@ -165,12 +165,44 @@ ws.next_event(2.0)
 ws.send_binary(b"\0" * (16000 * 2 * 11))
 event = ws.next_event(2.0)
 assert event and event[0] == OP_TEXT and b'session audio limit exceeded' in event[1]
+# No extra data frame should be needed to initiate the close handshake.
+event = ws.next_event(2.0)
+assert event and event[0] == 'close' and event[1][:2] == struct.pack('!H', 1009), event
 ws.close()
 PY
 then
   echo "  PASS  server ws-session-audio-limit"; pass=$((pass+1))
 else
   echo "  FAIL  server ws-session-audio-limit"; fail=$((fail+1))
+fi
+
+# Queue two complete turns before consuming any results. Their combined
+# duration exceeds the per-turn limit, but each recording fits on its own.
+if PYTHONPATH="$DIR" python3 - "$HOST" "$PORT" "$SAMPLE" "$GOLDEN" <<'PYTHON'
+import pathlib, sys, wave
+from stream_client import COMPLETED, WSClient, wait_for
+
+with wave.open(sys.argv[3], "rb") as audio:
+    pcm = audio.readframes(audio.getnframes())
+expected = pathlib.Path(sys.argv[4]).read_text(encoding="utf-8").strip()
+ws = WSClient(sys.argv[1], int(sys.argv[2]), "/v1/realtime?intent=transcription")
+try:
+    wait_for(ws, "session.created", 2)
+    ws.send_text('{"type":"session.update","session":{"turn_detection":{"type":"none"}}}')
+    for turn in range(2):
+        for offset in range(0, len(pcm), 640):
+            ws.send_binary(pcm[offset:offset + 640])
+        ws.send_text('{"type":"input_audio_buffer.commit"}')
+    for turn in range(2):
+        message = wait_for(ws, COMPLETED, 90)
+        assert message["transcript"].strip().rstrip("。") == expected, message
+finally:
+    ws.close()
+PYTHON
+then
+  echo "  PASS  server ws-queued-turns"; pass=$((pass+1))
+else
+  echo "  FAIL  server ws-queued-turns"; fail=$((fail+1))
 fi
 
 GOT=$(python3 "$DIR/stream_client.py" "$HOST" "$PORT" "$SAMPLE" 200)

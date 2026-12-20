@@ -676,28 +676,37 @@ class WsSession {
 public:
     explicit WsSession(ServerCtx& ctx): ctx_(ctx){ last_rx_ms_ = now_ms(); }
 
-    // Threading: the connection thread (this one) only reads frames and queues them, so
-    // a close/EOF/reset from the client is seen immediately even while a decode is in
-    // flight. A per-session worker thread does all VAD and model work. On disconnect the
-    // worker is cancelled (queued audio dropped, an in-flight forward aborted through the
-    // ggml abort callback) and joined, so the connection slot is released right away
-    // instead of after the whole backlog has been transcribed for nobody.
+    // Read frames separately from the per-session VAD and decode worker.
+    // At normal streaming rates this lets the reader notice a disconnect
+    // during a decode. On disconnect discard queued audio and cancel CPU
+    // inference through the ggml abort callback before joining the worker.
     void run(httplib::ws::WebSocket& ws){
         send(ws, "{\"type\":\"session.created\",\"session\":{\"id\":\"sess_1\",\"object\":\"realtime.session\",\"model\":\"sensevoice\"}}");
-        std::thread worker([this,&ws]{ work(ws); });
+        std::thread worker([this,&ws]{
+            work(ws);
+            // A reader waiting for queue space must also wake on worker exit.
+            std::lock_guard<std::mutex> lk(q_mu_);
+            closed_ = true;
+            space_cv_.notify_one();
+        });
         std::string msg;
         for(;;){
             auto r = ws.read(msg);
             if(r==httplib::ws::ReadResult::Fail) break;   // close / error / idle timeout
-            if(overflow_){
-                ws.close(httplib::ws::CloseStatus::MessageTooBig, "session audio limit exceeded");
-                break;
-            }
+            if(closed_) break;
             last_rx_ms_ = now_ms();
             bool binary = r==httplib::ws::ReadResult::Binary;
             std::string type = binary ? std::string() : json_field(msg,"type");
             {
-                std::lock_guard<std::mutex> lk(q_mu_);
+                std::unique_lock<std::mutex> lk(q_mu_);
+                // Apply backpressure to fast senders. Allow a single large frame
+                // through to the existing decoded-audio limit check.
+                space_cv_.wait(lk, [&]{
+                    return closed_.load() || q_.empty() ||
+                        (q_.size() < 256 && queued_bytes_ + msg.size() <= 4 * 1024 * 1024);
+                });
+                if(closed_) break;
+                queued_bytes_ += msg.size();
                 if(type=="input_audio_buffer.commit") commits_queued_++;
                 q_.push_back(InMsg{binary, std::move(type), std::move(msg)});
             }
@@ -719,10 +728,10 @@ private:
     ServerCtx& ctx_;
     // reader -> worker queue
     std::mutex q_mu_;
-    std::condition_variable q_cv_;
+    std::condition_variable q_cv_, space_cv_;
+    size_t queued_bytes_ = 0;            // protected by q_mu_
     std::deque<InMsg> q_;
     std::atomic<bool> closed_{false};      // client gone (or send failed): stop all work
-    std::atomic<bool> overflow_{false};    // audio limit hit: reader closes on next frame
     std::atomic<long> commits_queued_{0};  // commits read so far
     std::atomic<long> commits_done_{0};    // commits handled by the worker
     std::atomic<long long> last_rx_ms_{0}; // arrival time of the last client message
@@ -745,12 +754,14 @@ private:
                 q_cv_.wait_for(lk, std::chrono::milliseconds(100), [&]{ return closed_.load() || !q_.empty(); });
                 if(closed_) break;
                 batch.swap(q_);
+                queued_bytes_ = 0;
             }
+            space_cv_.notify_one();
             // Drain everything that arrived while the previous decode ran. The VAD is
             // still stepped once per received chunk, exactly as before (its scores
             // depend on chunk size), but no partial is decoded until the queue is empty.
             for(auto& m: batch){
-                if(closed_ || overflow_) break;
+                if(closed_) break;
                 if(m.binary){
                     if(!append_raw_pcm16(m.data)){ on_overflow(ws); break; }
                     pump(ws, false);
@@ -767,7 +778,7 @@ private:
             }
             if(!batch.empty()) last_work_ms_ = now_ms();
             batch.clear();
-            if(closed_ || overflow_) break;
+            if(closed_) break;
             if(ctx_.ws_idle_ms>0 &&
                now_ms()-std::max(last_rx_ms_.load(), last_work_ms_) >= ctx_.ws_idle_ms){
                 // Client sent nothing for --ws-idle-timeout-s (counted from its last message
@@ -790,8 +801,10 @@ private:
 
     void on_overflow(httplib::ws::WebSocket& ws){
         send(ws, ev("error", "\"message\":\"session audio limit exceeded\""));
-        clear();
-        overflow_ = true;   // the reader thread closes the socket (it owns reads)
+        // The peer may stop sending after the error. Initiate the handshake
+        // here, just as for idle timeout, instead of waiting for another frame.
+        closed_ = true;
+        ws.close(httplib::ws::CloseStatus::MessageTooBig, "session audio limit exceeded");
     }
 
     std::vector<float> samples_;         // session audio, 16k mono f32

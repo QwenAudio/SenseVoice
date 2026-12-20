@@ -138,6 +138,26 @@ class FileClient(unittest.TestCase):
                             commit=[event(FINAL, transcript="tail")])
         self.assertNotIn("input_audio_buffer.commit", sent)
 
+    def test_ping_is_answered_while_waiting_for_a_transcript(self):
+        left, right = socket.socketpair()
+        self.addCleanup(right.close)
+        self.addCleanup(left.close)
+        right.settimeout(2)
+        right.sendall(b"HTTP/1.1 101 Switching Protocols\r\n\r\n" +
+                      b"\x89\x03abc" + bytes([0x81, len(READY[1])]) + READY[1])
+        with patch.object(socket, "create_connection", return_value=left):
+            ws = client.WSClient("localhost", 8000, "/v1/realtime")
+        self.addCleanup(ws.close)
+        self.assertEqual(ws.next_event(1), READY)
+        wire = b""
+        while b"\r\n\r\n" not in wire:
+            wire += right.recv(4096)
+        pong = wire.split(b"\r\n\r\n", 1)[1]
+        while len(pong) < 9:
+            pong += right.recv(9 - len(pong))
+        self.assertEqual(pong[:2], b"\x8a\x83")
+        self.assertEqual(bytes(x ^ y for x, y in zip(pong[2:5], pong[6:])), b"abc")
+
     def test_upgrade_and_ready_in_one_read(self):
         left, right = socket.socketpair()
         self.addCleanup(right.close)
