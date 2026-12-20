@@ -1,8 +1,8 @@
 # sensevoice-server — OpenAI-compatible STT server (SenseVoiceSmall on ggml)
 
 Streaming + file transcription over HTTP, backed by the **SenseVoiceSmall** ggml
-runtime with built-in **FSMN-VAD**. One self-contained C++ binary, CPU-only, no
-Python at runtime.
+runtime with built-in **FSMN-VAD**. The C++ server runs on CPU by default
+and requires no Python interpreter.
 
 Provides two OpenAI-compatible surfaces:
 
@@ -13,7 +13,42 @@ Provides two OpenAI-compatible surfaces:
   PCM16 chunks and receive incremental **partial** transcripts plus VAD
   end-pointed **final** transcripts (OpenAI realtime transcription protocol).
 
-## Running it
+## Try live captions on CPU
+
+Start in the repository root on Linux or macOS with Git, CMake, a C++17
+toolchain and curl. The first build fetches the pinned llama.cpp revision.
+These commands download about 256 MB of public weights into a new folder.
+Review the [SenseVoiceSmall Q8](https://huggingface.co/FunAudioLLM/SenseVoiceSmall-GGUF)
+and [FSMN-VAD](https://huggingface.co/FunAudioLLM/fsmn-vad-GGUF) model cards first.
+
+```bash
+rt=runtime/llama.cpp
+cmake -S "$rt" -B "$rt/build" -DCMAKE_BUILD_TYPE=Release
+cmake --build "$rt/build" --target sensevoice-server --parallel 2
+models=$(mktemp -d) || exit 1
+curl -fL https://huggingface.co/FunAudioLLM/SenseVoiceSmall-GGUF/resolve/90c1c61912018b70ada0fcc024ea24aca62f2e63/sensevoice-small-q8.gguf -o "$models/sensevoice-small-q8.gguf"
+curl -fL https://huggingface.co/FunAudioLLM/fsmn-vad-GGUF/resolve/6840bae4c5c92ee8c04faaf4db23dd0105098d7f/fsmn-vad.gguf -o "$models/fsmn-vad.gguf"
+"$rt/build/bin/sensevoice-server" -m "$models/sensevoice-small-q8.gguf" -vad "$models/fsmn-vad.gguf" \
+    --web "$rt/sensevoice-server/webui" 127.0.0.1 8040
+```
+
+Open <http://127.0.0.1:8040/> in the same browser you use for the microphone.
+Press **Start**, speak, then **Stop**. Interim text can change as the model
+hears more speech. Each final sentence should occupy its own line.
+
+To try the same server without a microphone, open a second terminal in the
+repository root and send the [six-second sample](../tests/sample.wav) with
+Python 3. The example uses only the standard library.
+
+```bash
+python3 runtime/llama.cpp/tests/stream_client.py 127.0.0.1 8040 runtime/llama.cpp/tests/sample.wav 200
+```
+
+Expected text is **我想问我在滨海新区有房**. Trailing punctuation may vary.
+The server runs locally and the CLI prints the final text. To compare other
+CPU options see the [FunASR deployment guide](https://www.funasr.com/en/llama-cpp.html).
+
+## Server options
 
 ```bash
 sensevoice-server -m model/sensevoice-small-q8.gguf -vad model/fsmn-vad.gguf [host [port]]
@@ -27,17 +62,36 @@ sensevoice-server -m model/sensevoice-small-q8.gguf -vad model/fsmn-vad.gguf [ho
   always stay on CPU.
 - `--keep-tags`    keep `<|lang|>/<|emo|>/<|event|>` meta tokens in text
 - `--threads <N>`  ggml compute threads (default 8)
-- `--partial-ms <N>`  WS partial-transcription cadence, ms (default 400)
+- `--partial-ms <N>`  minimum WS partial-transcription cadence, ms (default 400). Partials
+  are decoded on a per-session worker thread, only when no newer audio is queued, and
+  at most every 2x the previous partial's decode time, so long utterances on small
+  CPUs degrade the caption refresh rate instead of building an ever-growing backlog.
 - `--vad-maxseg <ms>` max single VAD segment (default 30000)
 - `--vad-slot-ms <ms>`  idle slot: when no audible chunk arrives within this window the
-  VAD buffers are finalized and reset until new chunks come in (default 2000).
-  Prevents a connected-but-idle session (mic live, nobody talking) from keeping the
-  VAD busy re-scoring quiet chunks.
-- `--read-timeout-s <N>` socket read timeout, s (default 300)
+  VAD buffers are finalized and reset until new chunks come in (default 2000). Measured
+  in received (quiet) audio, or wall clock only while the client sends nothing, so the
+  server's own decode time never forces an end-point.
+- `--vad-soft-split-ms <ms>` streaming only: once an open VAD segment is longer than this,
+  end it at the next pause of `--vad-soft-sil-ms` (default 10000 / 200; `0` = off). The
+  regular end-point needs ~1.85 s of silence, so continuous speech otherwise only splits
+  at the hard `--vad-maxseg` cut (30 s, often mid-word), which costs accuracy.
+- `--read-timeout-s <N>` HTTP socket read timeout, s (default 300)
+- `--ws-idle-timeout-s <N>` close a realtime session when the client sends no message for
+  N s (default 60; `0` = off), counted from its last message or from the end of the work it
+  queued (a long final decode is not idleness): the server sends a close frame
+  `1001 "idle timeout"` and the slot is free once the handshake completes. Server pings
+  (every min(30, N/3) s) keep live clients' sockets active; a peer that answers nothing for
+  N+2 s is dropped. On disconnect the server drops queued audio and asks
+  the CPU backend to cancel an in-flight decode. A GPU decode can still
+  run to completion.
 - `--max-connections <N>` maximum active WebSocket clients (default 4;
   accepted range 1 to 128)
 - `--max-audio-seconds <N>` maximum decoded audio per REST request and maximum
   buffered audio per WebSocket session (default 300; accepted range 1 to 3600)
+  On exceeding the session audio limit the server sends an error and initiates a
+  WebSocket close with code 1009. A client should finish the close handshake.
+  If input arrives faster than decoding, the reader pauses between batches
+  (up to 256 messages or 4 MiB of payload per batch, or one larger message).
 - `--web <dir>`      serve the directory at `/` (mic webui; open `http://host:port/`)
 - positional `host` (default `127.0.0.1`) and `port` (default `8040`)
 
@@ -172,9 +226,9 @@ instead of retrying or treating partial segments as a complete transcript.
 - The SenseVoice engine (80-mel fbank + LFR, SAN-M encoder, CTC head, detok) is
   duplicated verbatim from the validated `funasr-sensevoice` CLI so the CLI and
   its goldens stay untouched.
-- Streaming VAD recomputes the whole-buffer FSMN-VAD forward per poll and steps
-  a faithful copy of the `funasr_vad.h` / E2EVadModel state machine — segment
-  boundaries match the whole-file VAD tool (e.g. `770 5980` on `sample.wav`).
+- Streaming VAD scores incoming audio incrementally. Packet size and the
+  optional pause-based split can affect segment boundaries. Compare final
+  text and timings with the same input cadence when tuning latency.
 - Transport is vendored cpp-httplib (WebSocket, multipart, SSE/`DataSink`).
   Long-lived WebSockets use a bounded thread pool. `--max-connections` caps
   active WebSocket sessions while two workers remain available for HTTP.

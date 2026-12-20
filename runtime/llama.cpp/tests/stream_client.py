@@ -24,6 +24,8 @@ import wave
 OP_TEXT = 0x1
 OP_BIN = 0x2
 OP_CLOSE = 0x8
+OP_PING = 0x9
+OP_PONG = 0xA
 
 
 class WSClient:
@@ -51,6 +53,7 @@ class WSClient:
         if b" 101 " not in head.split(b"\r\n")[0]:
             raise RuntimeError("handshake failed: %r" % head)
 
+        self._writer = threading.Lock()
         self.events = queue.Queue()
         self._stop = threading.Event()
         self._reader = threading.Thread(target=self._read_loop, daemon=True)
@@ -67,7 +70,9 @@ class WSClient:
         else:
             hdr = struct.pack("!BBQ", b0, 0x80 | 127, n)
         masked = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
-        self.sock.sendall(hdr + mask + masked)
+        # The reader may answer a server heartbeat during an audio upload.
+        with self._writer:
+            self.sock.sendall(hdr + mask + masked)
 
     def send_text(self, s):
         self._send_frame(OP_TEXT, s.encode())
@@ -109,6 +114,9 @@ class WSClient:
         try:
             while not self._stop.is_set():
                 op, data = self._recv_frame()
+                if op == OP_PING:
+                    self._send_frame(OP_PONG, data)
+                    continue
                 if op == OP_CLOSE:
                     self.events.put(("close", data))
                     break
