@@ -70,6 +70,45 @@ class CtcAlignmentTests(unittest.TestCase):
         self.assertEqual(aligned.cpu()[0].tolist(), expected[0].tolist())
         self.assertEqual(aligned.cpu()[1, :5].tolist(), expected[1, :5].tolist())
 
+    def test_cpu_targets_and_target_lengths_work_with_accelerator_emissions(self):
+        if torch.cuda.is_available():
+            device = torch.device("cuda")
+        elif torch.backends.mps.is_available():
+            device = torch.device("mps")
+        else:
+            self.skipTest("needs an accelerator")
+        torch.manual_seed(0)
+        emissions = torch.randn(2, 7, 5).log_softmax(-1)
+        targets = torch.tensor([[1, 2], [2, 1]])
+        input_lengths = torch.tensor([7, 5])
+        target_lengths = torch.tensor([2, 2])
+        expected = ctc_forced_align(emissions, targets, input_lengths, target_lengths)
+        aligned = ctc_forced_align(emissions.to(device), targets, input_lengths, target_lengths)
+        self.assertEqual(aligned.device.type, device.type)
+        self.assertEqual(aligned.cpu()[0].tolist(), expected[0].tolist())
+        self.assertEqual(aligned.cpu()[1, :5].tolist(), expected[1, :5].tolist())
+
+    def test_empty_targets_align_to_blanks(self):
+        emissions = torch.tensor(_FRAMES).unsqueeze(0)
+        targets = torch.empty((1, 0), dtype=torch.long)
+        aligned = ctc_forced_align(emissions, targets, torch.tensor([5]), torch.tensor([0]))
+        self.assertEqual(aligned.tolist(), [[0, 0, 0, 0, 0]])
+
+    def test_zero_frame_emissions_return_empty_alignment(self):
+        emissions = torch.empty((2, 0, 5))
+        targets = torch.tensor([[1, 2], [2, 1]])
+        aligned = ctc_forced_align(emissions, targets, torch.tensor([0, 0]), torch.tensor([2, 2]))
+        self.assertEqual(tuple(aligned.shape), (2, 0))
+        self.assertEqual(aligned.dtype, targets.dtype)
+
+    def test_zero_input_length_item_in_batch_stays_blank(self):
+        frames = torch.tensor(_FRAMES)
+        emissions = torch.stack([frames, frames])
+        targets = torch.tensor([[1, 1], [1, 1]])
+        aligned = ctc_forced_align(emissions, targets, torch.tensor([5, 0]), torch.tensor([2, 1]))
+        self.assertEqual(aligned[0].tolist(), [1, 0, 0, 0, 1])
+        self.assertEqual(aligned[1].tolist(), [0, 0, 0, 0, 0])
+
 
 if __name__ == "__main__":
     unittest.main()
