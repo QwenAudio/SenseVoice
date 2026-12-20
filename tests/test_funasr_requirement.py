@@ -47,22 +47,31 @@ def test_readmes_surface_orca_sensevoice_desktop_integration():
     required_links = [
         "https://github.com/stablyai/orca",
         "https://github.com/stablyai/orca/pull/7436",
-        "https://github.com/stablyai/orca/releases/tag/v1.4.159-rc.1",
+        "https://github.com/stablyai/orca/releases/tag/v1.4.206",
+        "https://github.com/stablyai/orca/releases/tag/v1.4.316",
+        "sherpa-onnx",
+        "transcribe-cpp",
+        "GGUF",
     ]
-    prerelease_markers = {
-        "README.md": "prerelease",
-        "README_zh.md": "预发布",
-        "README_ja.md": "プレリリース",
+    release_markers = {
+        "README.md": ("stable release", "Download the SenseVoice model", "non-streaming"),
+        "README_zh.md": ("稳定版", "先下载 SenseVoice 模型", "非流式"),
+        "README_ja.md": ("安定版", "SenseVoice モデルをダウンロード", "非ストリーミング"),
     }
-    for relpath, prerelease_marker in prerelease_markers.items():
+    for relpath, markers in release_markers.items():
         text = (ROOT / relpath).read_text()
-        for marker in ["Orca", "SenseVoice", *required_links, prerelease_marker]:
-            assert marker in text, f"{relpath} is missing {marker}"
+        orca_lines = [line for line in text.splitlines() if line.startswith("- [Orca]")]
+        assert len(orca_lines) == 1, f"{relpath} must have one Orca entry"
+        entry = orca_lines[0]
+        for marker in ["Orca", "SenseVoice", *required_links, *markers]:
+            assert marker in entry, f"{relpath} is missing {marker} in its Orca entry"
+        assert "v1.4.159-rc.1" not in entry
+        assert "v1.4.158" not in entry
 
 
 def test_readme_relative_markdown_links_point_to_existing_files():
     link_pattern = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
-    for relpath in ["README.md", "README_zh.md"]:
+    for relpath in ["README.md", "README_zh.md", "README_ja.md"]:
         readme_path = ROOT / relpath
         for target in link_pattern.findall(readme_path.read_text()):
             parsed = urlparse(target)
@@ -73,3 +82,31 @@ def test_readme_relative_markdown_links_point_to_existing_files():
                 continue
             resolved = (readme_path.parent / link_path).resolve()
             assert resolved.exists(), f"{relpath} links to missing file: {target}"
+
+
+def test_readmes_link_to_cpu_and_live_caption_examples_before_the_diagram():
+    for name, locale in [("README.md", "en/"), ("README_zh.md", ""), ("README_ja.md", "en/")]:
+        text = (ROOT / name).read_text(encoding="utf-8")
+        intro = text.split('src="image/sensevoice2.png"', 1)[0]
+        links = re.findall(r"\]\(([^)]+)\)", intro)
+        assert f"https://www.funasr.com/{locale}llama-cpp.html#sensevoice-cpu" in links, name
+        assert "https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6" in links, name
+        assert "./runtime/llama.cpp/sensevoice-server/README.md#try-live-captions-on-cpu" in links, name
+        assert "./runtime/llama.cpp/README.md#your-first-transcript" in text, name
+
+    for path, heading in [
+        ("runtime/llama.cpp/sensevoice-server/README.md", "Try live captions on CPU"),
+        ("runtime/llama.cpp/README.md", "Your first transcript"),
+    ]:
+        assert f"## {heading}" in (ROOT / path).read_text(encoding="utf-8").splitlines()
+
+
+def test_readme_header_navigation_has_matching_destinations():
+    for name in ["README.md", "README_zh.md", "README_ja.md"]:
+        text = (ROOT / name).read_text(encoding="utf-8")
+        header = text.split("</h4>", 1)[0]
+        targets = re.findall(r'href="#([^"]+)"', header)
+        assert targets, name
+        anchors = set(re.findall(r'<a (?:name|id)="([^"]+)"', text))
+        for target in targets:
+            assert target in anchors or f"# {target}" in text.splitlines(), f"{name} has no anchor for {target}"

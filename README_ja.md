@@ -4,6 +4,8 @@
 
 SenseVoiceは、音声認識（ASR）、言語識別（LID）、音声感情認識（SER）、および音響イベント分類（AEC）または音響イベント検出（AED）を含む音声理解能力を備えた音声基盤モデルです。本プロジェクトでは、SenseVoiceモデルの紹介と、複数のタスクテストセットでのベンチマーク、およびモデルの体験に必要な環境のインストールと推論方法を提供します。
 
+**CPU で 6 秒の音声を書き起こす。** Linux または Apple シリコン搭載の Mac で [CLI をダウンロード](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6)し、[サンプルを実行](https://www.funasr.com/en/llama-cpp.html#sensevoice-cpu)します。Q8 モデル、音声区間検出モデル、音声ファイルの合計は約 256 MB です。`--srt` を付けると字幕を出力できます。マイクでリアルタイム字幕を試すには、[サーバーをソースからビルド](./runtime/llama.cpp/sensevoice-server/README.md#try-live-captions-on-cpu)してください。
+
 <div align="center">  
 <img src="image/sensevoice2.png">
 </div>
@@ -13,10 +15,10 @@ SenseVoiceは、音声認識（ASR）、言語識別（LID）、音声感情認�
 <h4>
 <a href="https://www.funasr.com/en/"> ホームページ </a>
 ｜<a href="#最新动态"> 最新情報 </a>
-｜<a href="#性能评测"> 性能評価 </a>
+｜<a href="#Benchmarks"> 性能評価 </a>
 ｜<a href="#环境安装"> 環境インストール </a>
 ｜<a href="#用法教程"> 使用方法チュートリアル </a>
-｜<a href="#联系我们"> お問い合わせ </a>
+｜<a href="#お問い合わせ"> お問い合わせ </a>
 </h4>
 
 モデルリポジトリ：[modelscope](https://www.modelscope.cn/models/iic/SenseVoiceSmall)，[huggingface](https://huggingface.co/FunAudioLLM/SenseVoiceSmall)，[GGUF](https://huggingface.co/FunAudioLLM/SenseVoiceSmall-GGUF)，[llama.cpp ガイド](https://www.funasr.com/llama-cpp.html)
@@ -98,6 +100,8 @@ SenseVoiceは、音声認識（ASR）、言語識別（LID）、音声感情認�
 
 現在、広く使用されている感情認識のテスト指標と方法が不足しているため、複数のテストセットでさまざまな指標をテストし、最近のベンチマークの複数の結果と包括的に比較しました。選択されたテストセットには、中国語/英語の両方の言語と、パフォーマンス、映画、自然な会話などのさまざまなスタイルのデータが含まれています。ターゲットデータの微調整を行わない前提で、SenseVoiceはテストデータで現在の最良の感情認識モデルの効果を達成および上回ることができました。
 
+CASIA や RAVDESS でゼロショット評価を再現するには、[感情認識の評価手順](./benchmarks/ser/README.md)を参照してください。整形前の感情タグを使い、クラスごとの正解率の平均（UA）と全サンプルの正解率（WA）を報告します。
+
 <div align="center">  
 <img src="image/ser_table.png" width="1000" />
 </div>
@@ -138,7 +142,7 @@ SenseVoiceSmall のサンプルと FunASR の話者分離パイプラインに�
 
 ## 推論
 
-任意の形式の音声入力をサポートし、任意の長さの入力をサポートします。
+一般的な音声形式に対応しています。長時間の録音は、エンコーダへ送る前に分割する必要があります。以下の例では、その分割に FSMN-VAD を使用します。
 
 ```python
 from funasr import AutoModel
@@ -184,6 +188,19 @@ print(text)
 - `ban_emo_unk`：emo_unkラベルを無効にする。
 </details>
 
+### VAD なしの長時間音声
+
+長い録音をまとめて `model.generate` に渡すと、エンコーダーのメモリが不足することがあります。VAD を使わない場合は [long_audio_no_vad.py](./long_audio_no_vad.py) を実行してください。FFmpeg で音声を読み込み、隣り合う区間が 2 秒ずつ重なるように 30 秒単位で処理します。
+
+```bash
+python long_audio_no_vad.py meeting.mp3 \
+  --output meeting.txt \
+  --window-seconds 30 \
+  --overlap-seconds 2
+```
+
+隣り合う区間の末尾と先頭で完全に一致する文字列だけを重複として除きます。重複を残すには `--no-dedupe` を指定してください。`meeting.chunks.jsonl` には各区間の認識結果と入力音声上の位置が記録されます。この位置は区間の境界を示し、単語の時刻は示しません。分割位置によって認識結果が変わることがあるため、発話の切れ目で分割できる場合は上の VAD を使う方法をお勧めします。
+
 すべての入力が短い音声（30秒未満）であり、バッチ推論が必要な場合、推論効率を向上させるためにVADモデルを削除し、`batch_size`を設定できます。
 
 ```python
@@ -223,6 +240,14 @@ res = m.inference(
 text = rich_transcription_postprocess(res[0][0]["text"])
 print(text)
 ```
+
+### CPU で実行する（llama.cpp / GGUF）
+
+[付属の中国語音声を書き起こす手順](./runtime/llama.cpp/README.md#your-first-transcript)では、C++ の認識プログラムをビルドし、SenseVoiceSmall の F16 モデルを 1 ファイルだけダウンロードして、出力を正解例と比較します。Python を使うのは任意のダウンロードツールだけです。認識には GPU も Python も必要ありません。
+
+短いサンプルは VAD なしで処理できます。長い録音には [VAD の使い方](./runtime/llama.cpp/README.md#when-to-add-vad)、HTTP や WebSocket から音声を送る場合は[サーバーの手順](./runtime/llama.cpp/sensevoice-server/README.md)を参照してください。
+
+[GGUF モデル](https://huggingface.co/FunAudioLLM/SenseVoiceSmall-GGUF) · [CPU ベンチマーク](./runtime/llama.cpp/BENCHMARKS.md)
 
 ## サービス展開
 
@@ -443,7 +468,7 @@ python webui.py
 ## 注目すべきサードパーティの取り組み
 - Triton (GPU) デプロイメントのベストプラクティス：Triton + TensorRT を使用し、FP32 でテスト。V100 GPU で加速比 526 を達成。FP16 のサポートは進行中です。[リポジトリ](https://github.com/modelscope/FunASR/blob/main/runtime/triton_gpu/README.md)
 - Sherpa-onnx デプロイメントのベストプラクティス：SenseVoice を10種類のプログラミング言語（C++, C, Python, C#, Go, Swift, Kotlin, Java, JavaScript, Dart）で使用可能。また、iOS, Android, Raspberry Pi などのプラットフォームでも SenseVoice をデプロイできます。[リポジトリ](https://k2-fsa.github.io/sherpa/onnx/sense-voice/index.html)
-- [Orca](https://github.com/stablyai/orca) は sherpa-onnx を通じて SenseVoice のローカル・オフライン音声認識を統合し、macOS、Linux、Windows で中国語、英語、日本語、韓国語、広東語を自動検出します。この統合は [#7436](https://github.com/stablyai/orca/pull/7436) でマージされ、現在は [v1.4.159-rc.1 プレリリース](https://github.com/stablyai/orca/releases/tag/v1.4.159-rc.1) で利用できます。Orca v1.4.158 安定版にはまだ含まれていません。
+- [Orca](https://github.com/stablyai/orca) では macOS、Linux、Windows で音声入力ができます。オフラインで使う前にアプリ内で SenseVoice モデルをダウンロードしてください。[v1.4.316](https://github.com/stablyai/orca/releases/tag/v1.4.316) は `transcribe-cpp` で GGUF モデルを読み込み、非ストリーミングで認識します。[v1.4.206 安定版](https://github.com/stablyai/orca/releases/tag/v1.4.206) には 中国語（普通話）、広東語、英語、日本語、韓国語を自動判別する [sherpa-onnx を使った実装](https://github.com/stablyai/orca/pull/7436) が含まれています。
 - [SenseVoice.cpp](https://github.com/lovemefan/SenseVoice.cpp) GGMLに基づいて純粋なC/C++でSenseVoiceを推測し、3ビット、4ビット、5ビット、8ビット量子化などをサポートし、サードパーティの依存関係はありません。
 - [streaming-sensevoice](https://github.com/pengzhendong/streaming-sensevoice) ストリーム型SenseVoiceは、チャンク（chunk）方式で推論を行います。擬似ストリーミング処理を実現するために、一部の精度を犠牲にして切り捨て注意機構（truncated attention）を採用しています。さらに、この技術はCTCプレフィックスビームサーチ（CTC prefix beam search）とホットワード強化機能もサポートしています。
 - [OmniSenseVoice](https://github.com/lifeiteng/OmniSenseVoice) は、超高速推論とバッチ処理のために最適化されています。

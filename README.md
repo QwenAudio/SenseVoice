@@ -5,6 +5,8 @@
 
 SenseVoice is a speech foundation model with multiple speech understanding capabilities, including automatic speech recognition (ASR),  spoken language identification (LID), speech emotion recognition (SER), and audio event detection (AED). 
 
+**Try six seconds of speech on your CPU.** On Linux or Apple silicon, [download the CLI](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6) and [transcribe the sample](https://www.funasr.com/en/llama-cpp.html#sensevoice-cpu). The Q8 model, voice activity detector and WAV total about 256 MB. Add `--srt` for subtitles. For a microphone, [build the live caption server](./runtime/llama.cpp/sensevoice-server/README.md#try-live-captions-on-cpu).
+
 <div align="center">  
 <img src="image/sensevoice2.png">
 </div>
@@ -14,7 +16,7 @@ SenseVoice is a speech foundation model with multiple speech understanding capab
 <div align="center">  
 <h4>
 <a href="https://www.funasr.com/en/"> Homepage </a>
-｜<a href="#What's News"> What's News </a>
+｜<a href="#updates"> What's New </a>
 ｜<a href="#Benchmarks"> Benchmarks </a>
 ｜<a href="#Install"> Install </a>
 ｜<a href="#Usage"> Usage </a>
@@ -44,6 +46,7 @@ Online Demo:
 - **Convenient Finetuning:** Provide convenient finetuning scripts and strategies, allowing users to easily address long-tail sample issues according to their business scenarios.
 - **Service Deployment:** Offer service deployment pipeline,  supporting multi-concurrent requests, with client-side languages including Python, C++, HTML, Java, and C#, among others.
 
+<a name="updates"></a>
 <a name="What's News"></a>
 # What's New 🔥
 - **Current deployment path:** install `funasr==1.4.14` for SenseVoice Python, OpenAI-compatible service, and container workflows. [Release notes](https://github.com/modelscope/FunASR/releases/tag/v1.4.14) · [SenseVoice releases](https://github.com/QwenAudio/SenseVoice/releases)
@@ -95,6 +98,7 @@ In the benchmark setup shown below, SenseVoiceSmall uses a non-autoregressive en
 </div>
 
 
+<a name="Install"></a>
 # Requirements
 
 ```shell
@@ -521,7 +525,7 @@ Open the local URL, choose the `en` example and click **Start** to transcribe it
 ## Remarkable Third-Party Work
 - Triton (GPU) Deployment Best Practices: Using Triton + TensorRT, tested with FP32, achieving an acceleration ratio of 526 on V100 GPU. FP16 support is in progress. [Repository](https://github.com/modelscope/FunASR/blob/main/runtime/triton_gpu/README.md)
 - Sherpa-onnx Deployment Best Practices: Supports using SenseVoice in 10 programming languages: C++, C, Python, C#, Go, Swift, Kotlin, Java, JavaScript, and Dart. Also supports deploying SenseVoice on platforms like iOS, Android, and Raspberry Pi. [Repository](https://k2-fsa.github.io/sherpa/onnx/sense-voice/index.html)
-- [Orca](https://github.com/stablyai/orca) integrates SenseVoice as local, offline speech-to-text through sherpa-onnx, with automatic Chinese, English, Japanese, Korean, and Cantonese detection on macOS, Linux, and Windows. The integration was [merged in #7436](https://github.com/stablyai/orca/pull/7436) and is available in the [v1.4.159-rc.1 prerelease](https://github.com/stablyai/orca/releases/tag/v1.4.159-rc.1); Orca v1.4.158 stable predates it.
+- [Orca](https://github.com/stablyai/orca) supports local dictation on macOS, Linux and Windows. Download the SenseVoice model in Orca before working offline. [v1.4.316](https://github.com/stablyai/orca/releases/tag/v1.4.316) uses GGUF with `transcribe-cpp` for non-streaming recognition. The [original sherpa-onnx integration](https://github.com/stablyai/orca/pull/7436) in the [v1.4.206 stable release](https://github.com/stablyai/orca/releases/tag/v1.4.206) supports automatic detection of Mandarin, Cantonese, English, Japanese and Korean.
 - [SenseVoice.cpp](https://github.com/lovemefan/SenseVoice.cpp). Inference of SenseVoice in pure C/C++ based on GGML, supporting 3-bit, 4-bit, 5-bit, 8-bit quantization, etc. with no third-party dependencies.
 - [streaming-sensevoice](https://github.com/pengzhendong/streaming-sensevoice) processes inference in chunks. To achieve pseudo-streaming, it employs a truncated attention mechanism, sacrificing some accuracy. Additionally, this technology supports CTC prefix beam search and hot-word boosting features.
 - [OmniSenseVoice](https://github.com/lifeiteng/OmniSenseVoice) is optimized for lightning-fast inference and batching process. 
