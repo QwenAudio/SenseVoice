@@ -48,6 +48,10 @@ def test_readmes_surface_orca_sensevoice_desktop_integration():
         "https://github.com/stablyai/orca",
         "https://github.com/stablyai/orca/pull/7436",
         "https://github.com/stablyai/orca/releases/tag/v1.4.206",
+        "https://github.com/stablyai/orca/releases/tag/v1.4.316",
+        "sherpa-onnx",
+        "transcribe-cpp",
+        "GGUF",
     ]
     release_markers = {
         "README.md": ("stable release", "Download the SenseVoice model", "non-streaming"),
@@ -67,7 +71,7 @@ def test_readmes_surface_orca_sensevoice_desktop_integration():
 
 def test_readme_relative_markdown_links_point_to_existing_files():
     link_pattern = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
-    for relpath in ["README.md", "README_zh.md"]:
+    for relpath in ["README.md", "README_zh.md", "README_ja.md"]:
         readme_path = ROOT / relpath
         for target in link_pattern.findall(readme_path.read_text()):
             parsed = urlparse(target)
@@ -78,3 +82,31 @@ def test_readme_relative_markdown_links_point_to_existing_files():
                 continue
             resolved = (readme_path.parent / link_path).resolve()
             assert resolved.exists(), f"{relpath} links to missing file: {target}"
+
+
+def test_readmes_link_to_cpu_and_live_caption_examples_before_the_diagram():
+    for name, locale in [("README.md", "en/"), ("README_zh.md", ""), ("README_ja.md", "en/")]:
+        text = (ROOT / name).read_text(encoding="utf-8")
+        intro = text.split('src="image/sensevoice2.png"', 1)[0]
+        links = re.findall(r"\]\(([^)]+)\)", intro)
+        assert f"https://www.funasr.com/{locale}llama-cpp.html#sensevoice-cpu" in links, name
+        assert "https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6" in links, name
+        assert "./runtime/llama.cpp/sensevoice-server/README.md#try-live-captions-on-cpu" in links, name
+        assert "./runtime/llama.cpp/README.md#your-first-transcript" in text, name
+
+    for path, heading in [
+        ("runtime/llama.cpp/sensevoice-server/README.md", "Try live captions on CPU"),
+        ("runtime/llama.cpp/README.md", "Your first transcript"),
+    ]:
+        assert f"## {heading}" in (ROOT / path).read_text(encoding="utf-8").splitlines()
+
+
+def test_readme_header_navigation_has_matching_destinations():
+    for name in ["README.md", "README_zh.md", "README_ja.md"]:
+        text = (ROOT / name).read_text(encoding="utf-8")
+        header = text.split("</h4>", 1)[0]
+        targets = re.findall(r'href="#([^"]+)"', header)
+        assert targets, name
+        anchors = set(re.findall(r'<a (?:name|id)="([^"]+)"', text))
+        for target in targets:
+            assert target in anchors or f"# {target}" in text.splitlines(), f"{name} has no anchor for {target}"
