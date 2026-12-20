@@ -103,6 +103,11 @@ sensevoice-server -m model/sensevoice-small-q8.gguf -vad model/fsmn-vad.gguf \
   place** from `...transcription.delta` messages.
 - When VAD commits the sentence, `...transcription.completed` moves it to its
   **own line** and a fresh interim line starts.
+- **Stop** sends the remaining audio and commits the turn. Keep the page open
+  for the final text. **Start** on the same host reuses the open connection
+  and clears the previous audio buffer before sending the next recording.
+  Close the tab to release the connection when you finish. Starting with a
+  different host closes the previous connection.
 - Top bar shows WS / VAD / mic status plus an input-level meter; the host/port
   field lets you point the page at a server running elsewhere (no `--web`
   required).

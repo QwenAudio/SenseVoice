@@ -157,15 +157,29 @@ function openSocket() {
   return new Promise((resolve, reject) => {
     const host = ($("host").value || "127.0.0.1:8040").trim();
     const url = (location.protocol === "https:" ? "wss://" : "ws://") + host + WS_PATH;
-    ws = new WebSocket(url);
-    ws.onopen = () => {
-      ws.send(JSON.stringify({ type: "session.update",
+    if (ws && ws.readyState === WebSocket.OPEN && ws.url === url) {
+      // Stop already queued a commit. Clear in order before sending new audio.
+      ws.send(JSON.stringify({ type: "input_audio_buffer.clear" }));
+      resolve();
+      return;
+    }
+    const previous = ws;
+    const socket = new WebSocket(url);
+    ws = socket;
+    if (previous) previous.close();
+    socket.onopen = () => {
+      socket.send(JSON.stringify({ type: "session.update",
         session: { turn_detection: { type: "server_vad" } } }));
       resolve();
     };
-    ws.onmessage = e => handleMsg(e.data);
-    ws.onclose = () => { badge("bd_ws", "ws: closed"); if (running) stop("socket closed"); };
-    ws.onerror = () => reject(new Error("WebSocket error — is the server running on " + host + "?"));
+    socket.onmessage = e => { if (socket === ws) handleMsg(e.data); };
+    socket.onclose = () => {
+      if (socket !== ws) return;
+      badge("bd_ws", "ws: closed");
+      if (running) stop("socket closed");
+      reject(new Error("WebSocket closed before recording started"));
+    };
+    socket.onerror = () => reject(new Error("WebSocket error — is the server running on " + host + "?"));
   });
 }
 
@@ -201,6 +215,13 @@ async function start() {
   } catch (e) {
     log("mic error: " + e.name + " — " + e.message, true);
     ws.close(); $("btn").disabled = false; return;
+  }
+  if (ws.readyState !== WebSocket.OPEN) {
+    stream.getTracks().forEach(t => t.stop());
+    stream = null;
+    $("btn").disabled = false;
+    setStatus("socket closed");
+    return;
   }
   ac = new (window.AudioContext || window.webkitAudioContext)();
   const inputRate = ac.sampleRate;
