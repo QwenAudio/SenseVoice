@@ -34,7 +34,7 @@ def ctc_forced_align(
     bsz_indices = torch.arange(batch_size, device=device)
     # Keep lengths on the emission device for masking, gathering, and backtracking.
     mask_lengths = input_lengths.to(device=device, dtype=torch.long).reshape(-1)
-    target_lengths = target_lengths.to(device=device, dtype=torch.long).reshape(-1)
+    target_lengths = target_lengths.to(device=device, dtype=torch.long).reshape(-1).expand(batch_size)
 
     _t_a_r_g_e_t_s_ = torch.cat(
         (

@@ -103,6 +103,15 @@ class CtcAlignmentTests(unittest.TestCase):
         aligned = ctc_forced_align(emissions, targets, torch.tensor(5), lengths)
         self.assertTrue(torch.equal(aligned, expected))
 
+    def test_scalar_target_length_still_scores_each_items_end_state(self):
+        emissions = torch.zeros(2, 4, 3)
+        emissions[0, :, 1] = 10
+        emissions[1, 0, 2] = 10
+        emissions[1, 1:, 0] = 10
+        targets = torch.tensor([[1], [2]])
+        aligned = ctc_forced_align(emissions, targets, torch.tensor([4, 4]), torch.tensor(1))
+        self.assertEqual(aligned.tolist(), [[1, 1, 1, 1], [2, 0, 0, 0]])
+
     def test_zero_frame_emissions_return_empty_alignment(self):
         emissions = torch.empty((2, 0, 5))
         targets = torch.tensor([[1, 2], [2, 1]])
