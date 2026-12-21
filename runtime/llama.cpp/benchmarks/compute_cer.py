@@ -85,9 +85,9 @@ def main():
         hyp = normalize_zh(file.read_text(encoding="utf-8"))
         errors += edist(ref, hyp)
         characters += len(ref)
-        if stem in times:
+        if stem in times and "duration" in refs[stem]:
             runtime += times[stem]
-            duration += float(refs[stem].get("duration", 0))
+            duration += float(refs[stem]["duration"])
     if characters == 0:
         parser.error("Matched transcripts have no reference characters after normalization")
 
