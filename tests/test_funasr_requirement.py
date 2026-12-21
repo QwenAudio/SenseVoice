@@ -33,12 +33,13 @@ def test_readmes_surface_sensevoice_gguf_edge_path():
 
 def test_readmes_surface_current_funasr_release():
     required = [
-        "funasr==1.4.14",
-        "https://github.com/modelscope/FunASR/releases/tag/v1.4.14",
+        "python -m pip install -U funasr",
+        "https://github.com/modelscope/FunASR/releases/latest",
         "https://github.com/QwenAudio/SenseVoice/releases",
     ]
     for relpath in ["README.md", "README_zh.md", "README_ja.md"]:
         text = (ROOT / relpath).read_text()
+        assert not re.search(r"\bfunasr\s*==", text, re.I), relpath
         for marker in required:
             assert marker in text, f"{relpath} is missing {marker}"
 

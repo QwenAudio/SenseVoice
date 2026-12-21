@@ -84,7 +84,7 @@ SenseVoice 是具有音频理解能力的音频基础模型，包括语音识别
 
 # 最新动态 🔥
 
-- **当前部署路径：** 安装 `funasr==1.4.14`，即可使用 SenseVoice 的 Python、OpenAI 兼容服务与容器工作流。[发布说明](https://github.com/modelscope/FunASR/releases/tag/v1.4.14) · [SenseVoice Releases](https://github.com/QwenAudio/SenseVoice/releases)
+- **当前部署路径：** 安装 [FunASR](https://pypi.org/project/funasr/)，即可使用 SenseVoice 的 Python、OpenAI 兼容服务与容器工作流。[发布说明](https://github.com/modelscope/FunASR/releases/latest) · [SenseVoice Releases](https://github.com/QwenAudio/SenseVoice/releases)
 - **长音频无需 VAD：** `long_audio_no_vad.py` 使用有界重叠窗口并保留原始 chunk 输出，小时级录音不必一次送入模型占用无界显存。[运行脚本 ->](./long_audio_no_vad.py)
 - **一体化说话人标注：** 更广泛的 FunASR 生态已接入 OpenMOSS/MOSS-Transcribe-Diarize，离线输出转写、时间戳和匿名说话人标签，不需要业务侧手工拼 VAD 与 speaker 模型。[部署指南 ->](https://www.funasr.com/deploy/moss-transcribe-diarize.html)
 
@@ -373,7 +373,8 @@ docker run --rm -e SENSEVOICE_DEVICE=cpu -p 50000:50000 -v sensevoice-models:/mo
 ### 安装训练环境
 
 ```shell
-python -m pip install -r requirements.txt funasr==1.4.29
+python -m pip install -U funasr
+python -m pip install -r requirements.txt
 command -v sensevoice2jsonl funasr-train-ds torchrun
 ```
 

@@ -79,7 +79,7 @@ SenseVoiceは、音声認識（ASR）、言語識別（LID）、音声感情認�
 
 <a name="最新动态"></a>
 # 最新情報 🔥
-- **現在のデプロイ経路：** `funasr==1.4.14` をインストールすると、SenseVoice の Python、OpenAI 互換サービス、コンテナ workflow を利用できます。[リリースノート](https://github.com/modelscope/FunASR/releases/tag/v1.4.14) · [SenseVoice Releases](https://github.com/QwenAudio/SenseVoice/releases)
+- **現在のデプロイ経路：** [FunASR](https://pypi.org/project/funasr/) をインストールすると、SenseVoice の Python、OpenAI 互換サービス、コンテナ workflow を利用できます。[リリースノート](https://github.com/modelscope/FunASR/releases/latest) · [SenseVoice Releases](https://github.com/QwenAudio/SenseVoice/releases)
 - **VAD なしの長時間音声：** `long_audio_no_vad.py` は有界の重複ウィンドウと raw chunk 出力を使うため、時間単位の録音を一度にモデルへ渡す必要がありません。[スクリプト ->](./long_audio_no_vad.py)
 - **統合 diarization の選択肢：** FunASR ecosystem は OpenMOSS/MOSS-Transcribe-Diarize をサポートし、オフラインで転写、タイムスタンプ、匿名話者ラベルを返します。[デプロイガイド ->](https://www.funasr.com/en/deploy/moss-transcribe-diarize.html)
 
@@ -349,7 +349,8 @@ docker run --rm --gpus all -p 50000:50000 -v sensevoice-models:/models sensevoic
 ### トレーニング環境のインストール
 
 ```shell
-python -m pip install -r requirements.txt funasr==1.4.29
+python -m pip install -U funasr
+python -m pip install -r requirements.txt
 command -v sensevoice2jsonl funasr-train-ds torchrun
 ```
 

@@ -49,7 +49,7 @@ Online Demo:
 <a name="updates"></a>
 <a name="What's News"></a>
 # What's New 🔥
-- **Current deployment path:** install `funasr==1.4.14` for SenseVoice Python, OpenAI-compatible service, and container workflows. [Release notes](https://github.com/modelscope/FunASR/releases/tag/v1.4.14) · [SenseVoice releases](https://github.com/QwenAudio/SenseVoice/releases)
+- **Current deployment path:** install [FunASR](https://pypi.org/project/funasr/) for SenseVoice Python, OpenAI-compatible service, and container workflows. [Release notes](https://github.com/modelscope/FunASR/releases/latest) · [SenseVoice releases](https://github.com/QwenAudio/SenseVoice/releases)
 - **Long audio without VAD:** `long_audio_no_vad.py` uses bounded overlapping windows and preserves raw chunk outputs, so hour-scale recordings do not require one unbounded GPU allocation. [Run it ->](./long_audio_no_vad.py)
 - **Integrated diarization alternative:** the wider FunASR ecosystem supports OpenMOSS/MOSS-Transcribe-Diarize for offline transcription, timestamps, and anonymous speaker labels without composing external VAD and speaker models. [Deployment guide ->](https://www.funasr.com/en/deploy/moss-transcribe-diarize.html)
 
@@ -387,7 +387,8 @@ docker compose up --build
 ### Requirements
 
 ```shell
-python -m pip install -r requirements.txt funasr==1.4.29
+python -m pip install -U funasr
+python -m pip install -r requirements.txt
 command -v sensevoice2jsonl funasr-train-ds torchrun
 ```
 

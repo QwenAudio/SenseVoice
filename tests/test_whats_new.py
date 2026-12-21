@@ -24,6 +24,5 @@ def test_whats_new_is_a_current_three_item_summary():
         text = path.read_text(encoding="utf-8")
         bullets = whats_new_bullets(path, heading)
         assert len(bullets) == 3
-        assert 'funasr==1.4.14' in text
-        assert "funasr==1.3.29" not in text
+        assert any("https://github.com/modelscope/FunASR/releases/latest" in line for line in bullets)
         assert "https://github.com/QwenAudio/SenseVoice/releases" in text
