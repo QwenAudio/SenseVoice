@@ -38,7 +38,8 @@ def main():
     refs = {}
     dur = {}
     for it in json.load(open(a.refs)):
-        k = f"{it.get('id', it.get('key')):03d}" if isinstance(it.get('id', it.get('key')), int) else str(it.get('key'))
+        identifier = it.get("id", it.get("key"))
+        k = f"{identifier:03d}" if isinstance(identifier, int) else str(identifier)
         refs[k] = it["ref"]; dur[k] = float(it.get("duration", 0))
     times = {}
     if a.time_file and os.path.exists(a.time_file):
