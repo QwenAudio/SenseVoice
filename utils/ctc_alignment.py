@@ -57,7 +57,9 @@ def ctc_forced_align(
     if extended_len > 1:
         best_score[:, padding_num + 1] = log_probs[bsz_indices, 0, gather_targets[:, 1]]
 
-    backpointers = torch.zeros((batch_size, input_time_size, padded_t), device=device, dtype=torch.long)
+    # Only store the transition (stay, advance one, or skip a blank).
+    # Absolute state indices in path remain int64 even for long targets.
+    backpointers = torch.zeros((batch_size, input_time_size, padded_t), device=device, dtype=torch.uint8)
 
     for t in range(1, input_time_size):
         # Frames past input_lengths must not move that item's score.
