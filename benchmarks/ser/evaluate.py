@@ -77,24 +77,34 @@ def compute_metrics(references, predictions):
 
 def read_manifest(path):
     records = []
-    for line_number, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
-        if not line.strip():
-            continue
-        record = json.loads(line)
-        if not isinstance(record.get("audio"), str) or not isinstance(record.get("label"), str):
-            raise ValueError(f"manifest line {line_number} needs string audio and label fields")
-        records.append(record)
+    with Path(path).open(encoding="utf-8") as stream:
+        for line_number, line in enumerate(stream, 1):
+            if not line.strip():
+                continue
+            try:
+                record = json.loads(line)
+                if not isinstance(record, dict):
+                    raise ValueError("expected a JSON object")
+                if not isinstance(record.get("audio"), str) or not record["audio"].strip():
+                    raise ValueError("expected a nonempty audio path or URL")
+                if not isinstance(record.get("label"), str):
+                    raise ValueError("expected a string label")
+                normalize_label(record["label"])
+            except ValueError as error:
+                raise ValueError(f"manifest line {line_number}: {error}") from error
+            records.append(record)
     if not records:
         raise ValueError("manifest contains no records")
     return records
 
 
 def evaluate(manifest, model_name, device):
+    records = read_manifest(manifest)
     from funasr import AutoModel
 
     model = AutoModel(model=model_name, device=device, disable_update=True)
     references, predictions = [], []
-    for record in read_manifest(manifest):
+    for record in records:
         result = model.generate(input=record["audio"], language="auto", use_itn=True)
         raw_text = result[0]["text"]
         references.append(record["label"])

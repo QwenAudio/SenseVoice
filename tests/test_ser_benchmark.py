@@ -1,5 +1,8 @@
 import importlib.util
+import sys
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -51,6 +54,42 @@ def test_extract_emotion_rejects_output_without_an_emotion_tag():
 
     with pytest.raises(ValueError, match="emotion tag"):
         evaluator.extract_emotion("plain transcript")
+
+
+@pytest.mark.parametrize(
+    "bad_record",
+    [
+        '{"audio": "second.wav", "label": "calm"}',
+        '{"audio": " ", "label": "happy"}',
+        '{"audio": "second.wav"}',
+        '[]',
+        '{"audio":',
+    ],
+)
+def test_invalid_manifest_fails_before_model_load(tmp_path, monkeypatch, bad_record):
+    evaluator = load_evaluator()
+    model = Mock()
+    model.return_value.generate.return_value = [{"text": "<|HAPPY|>"}]
+    monkeypatch.setitem(sys.modules, "funasr", SimpleNamespace(AutoModel=model))
+    path = tmp_path / "samples.jsonl"
+    path.write_text('{"audio": "first.wav", "label": "happy"}\n\n' + bad_record, encoding="utf-8")
+
+    with pytest.raises(ValueError, match="manifest line 3"):
+        evaluator.evaluate(path, "test", "cpu")
+    model.assert_not_called()
+
+
+def test_valid_manifest_keeps_aliases_and_unicode_in_json_strings(tmp_path, monkeypatch):
+    evaluator = load_evaluator()
+    model = Mock()
+    model.return_value.generate.return_value = [{"text": "<|FEARFUL|>"}]
+    monkeypatch.setitem(sys.modules, "funasr", SimpleNamespace(AutoModel=model))
+    path = tmp_path / "samples.jsonl"
+    path.write_text('{"audio": "one.wav", "label": "fear", "text": "a\u2028b"}\n', encoding="utf-8")
+
+    result = evaluator.evaluate(path, "test", "cpu")
+    assert result["wa"] == result["ua"] == 1.0
+    model.return_value.generate.assert_called_once_with(input="one.wav", language="auto", use_itn=True)
 
 
 def test_readmes_link_the_ser_reproduction_contract():
