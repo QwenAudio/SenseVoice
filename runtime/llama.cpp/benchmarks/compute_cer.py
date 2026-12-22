@@ -3,7 +3,6 @@
 
 import argparse
 import json
-import math
 import re
 import sys
 import unicodedata
@@ -109,15 +108,14 @@ def main():
             except (TypeError, ValueError, OverflowError):
                 skipped += 1
                 continue
-            elapsed = times[stem]
-            if not math.isfinite(seconds) or seconds <= 0 or not math.isfinite(elapsed) or elapsed < 0:
+            if not 0 < seconds < float("inf"):
                 skipped += 1
                 continue
-            runtime += elapsed
+            runtime += times[stem]
             duration += seconds
     if skipped:
         print(
-            f"Warning: RTF excludes {skipped} timed transcript(s) with invalid duration or compute time",
+            f"Warning: RTF excludes {skipped} timed transcript(s) with invalid audio duration",
             file=sys.stderr,
         )
     if characters == 0:

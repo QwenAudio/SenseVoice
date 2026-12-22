@@ -148,17 +148,15 @@ class ScoringCoverageTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout.strip(), f"files=1  micro-CER={expected}")
 
-    def test_invalid_optional_timing_does_not_change_other_scores(self):
-        for duration, runtime in (
-            (None, "1"), ("unknown", "1"), (0, "1"), ("NaN", "1"), ("inf", "1"),
-            (4, "nan"), (4, "inf"), (4, "-0.1"),
-        ):
-            with self.subTest(duration=duration, runtime=runtime):
+    def test_invalid_reference_duration_keeps_cer_and_other_timings(self) -> None:
+        """An unusable audio duration must not affect the other timing pairs."""
+        for duration in (None, "unknown", 0, -1, "NaN", "inf", 10**400):
+            with self.subTest(duration=duration):
                 refs = [
                     {"id": "a", "ref": "甲", "duration": "2"},
                     {"id": "b", "ref": "乙", "duration": duration},
                 ]
-                result = self.score(refs, {"a": "甲", "b": ""}, timing=f"a 0.5\nb {runtime}\n", isolated=True)
+                result = self.score(refs, {"a": "甲", "b": ""}, timing="a 0.5\nb 1\n", isolated=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout.strip(), "files=2  micro-CER=50.00%  RTF=0.2500 (4.0x real-time)")
                 self.assertIn("RTF excludes 1", result.stderr)

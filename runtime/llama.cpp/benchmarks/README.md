@@ -15,9 +15,9 @@ python compute_cer.py --refs testset.json --hyp_dir <hyps>/ [--time_file <times>
 Run the scorer with Python 3.9 or later. It uses only the standard library.
 Each entry in the UTF-8 JSON array has a `ref` string and an `id` or `key`.
 Use the same stem in the transcript filename and the optional timing file.
-RTF requires a finite, nonnegative compute time and a finite, positive reference
-`duration` in seconds. Transcripts with incomplete or invalid measurement pairs
-still count toward micro-CER.
+Only transcripts with a timing entry and a finite, positive reference `duration`
+in seconds contribute to RTF. A missing or invalid duration still allows the
+transcript to count toward micro-CER.
 The final field on each timing line is the compute time in seconds. For
 `take 10.txt`, write `take 10 1.5` to record 1.5 seconds for the stem `take 10`.
 
