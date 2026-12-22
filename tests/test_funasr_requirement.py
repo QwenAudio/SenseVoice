@@ -111,3 +111,14 @@ def test_readme_header_navigation_has_matching_destinations():
         anchors = set(re.findall(r'<a (?:name|id)="([^"]+)"', text))
         for target in targets:
             assert target in anchors or f"# {target}" in text.splitlines(), f"{name} has no anchor for {target}"
+
+
+def test_numpy_requirement_accepts_existing_1x_and_2x_environments():
+    from packaging.requirements import Requirement
+
+    lines = (ROOT / "requirements.txt").read_text().splitlines()
+    requirements = [Requirement(line) for line in lines if line.strip() and not line.startswith("#")]
+    numpy = [req for req in requirements if req.name.lower() == "numpy"]
+    assert len(numpy) == 1
+    for version in ("1.26.4", "2.5.5"):
+        assert version in numpy[0].specifier
