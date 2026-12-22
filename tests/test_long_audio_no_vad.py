@@ -3,7 +3,9 @@ import json
 import tempfile
 import unittest
 import wave
+from contextlib import redirect_stderr
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 
@@ -11,6 +13,7 @@ from long_audio_no_vad import (
     create_sensevoice_model,
     ffmpeg_pcm_stream,
     iter_overlapping_windows,
+    main,
     merge_transcripts,
     write_outputs_atomically,
 )
@@ -112,6 +115,29 @@ class LongAudioNoVadTest(unittest.TestCase):
                 for line in jsonl_path.read_text(encoding="utf-8").splitlines()
             ]
             self.assertEqual(records, chunks)
+
+    def test_cli_rejects_overlapping_paths_before_loading_the_model(self):
+        for args in (
+            ["audio.wav", "--output", "audio.wav"],
+            ["audio.wav", "--chunks-output", "audio.wav"],
+            ["audio.wav", "--output", "out.txt", "--chunks-output", "folder/../out.txt"],
+            ["out.chunks.jsonl", "--output", "out.txt"],
+        ):
+            with self.subTest(args=args), patch("sys.argv", ["long_audio_no_vad.py", *args]):
+                errors = io.StringIO()
+                with patch.dict("sys.modules", {"funasr": None}), redirect_stderr(errors):
+                    with self.assertRaises(SystemExit) as error:
+                        main()
+                self.assertEqual(error.exception.code, 2)
+                self.assertIn("distinct", errors.getvalue())
+
+    def test_same_output_path_keeps_existing_content(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "report.txt"
+            path.write_bytes(b"existing")
+            with self.assertRaisesRegex(ValueError, "distinct"):
+                write_outputs_atomically(path, path, "merged", [])
+            self.assertEqual(path.read_bytes(), b"existing")
 
     def test_ffmpeg_stream_decodes_container_audio_to_mono_16khz_pcm(self):
         samples = np.array([0, 1000, -1000, 2000], dtype=np.int16)

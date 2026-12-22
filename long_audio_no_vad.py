@@ -141,10 +141,17 @@ def merge_transcripts(texts, *, min_overlap_chars=4, max_overlap_chars=200):
     return merged
 
 
+def _check_distinct_paths(*paths):
+    """Check the resolved destinations before creating or replacing files."""
+    if len({path.resolve() for path in paths}) != len(paths):
+        raise ValueError("Input audio, transcript and chunk records need distinct paths")
+
+
 def write_outputs_atomically(text_path, jsonl_path, merged_text, chunks):
     """Publish merged text and lossless chunk records only after both serialize."""
     text_path = Path(text_path)
     jsonl_path = Path(jsonl_path)
+    _check_distinct_paths(text_path, jsonl_path)
     text_path.parent.mkdir(parents=True, exist_ok=True)
     jsonl_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -182,7 +189,14 @@ def _parse_args():
     parser.add_argument("--overlap-seconds", type=float, default=2)
     parser.add_argument("--no-dedupe", action="store_true")
     parser.add_argument("--no-itn", action="store_true")
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.chunks_output is None:
+        args.chunks_output = args.output.with_suffix(".chunks.jsonl")
+    try:
+        _check_distinct_paths(args.input, args.output, args.chunks_output)
+    except ValueError as error:
+        parser.error(str(error))
+    return args
 
 
 def main():
@@ -229,9 +243,8 @@ def main():
 
     texts = [chunk["text"] for chunk in chunks]
     merged = " ".join(texts) if args.no_dedupe else merge_transcripts(texts)
-    chunks_output = args.chunks_output or args.output.with_suffix(".chunks.jsonl")
-    write_outputs_atomically(args.output, chunks_output, merged, chunks)
-    print(f"wrote {args.output} and {chunks_output} ({len(chunks)} windows)")
+    write_outputs_atomically(args.output, args.chunks_output, merged, chunks)
+    print(f"wrote {args.output} and {args.chunks_output} ({len(chunks)} windows)")
 
 
 if __name__ == "__main__":
