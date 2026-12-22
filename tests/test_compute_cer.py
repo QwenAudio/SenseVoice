@@ -97,6 +97,13 @@ class ScoringCoverageTest(unittest.TestCase):
         self.assertEqual(result.stderr, "")
         self.assertEqual(result.stdout.strip(), "files=2  micro-CER=16.67%  RTF=0.2500 (4.0x real-time)")
 
+    def test_missing_duration_excludes_only_the_timing(self) -> None:
+        """Count both transcripts for CER but only the timed pair for RTF."""
+        refs = [{"id": "a", "ref": "가", "duration": 2}, {"id": "b", "ref": "나"}]
+        result = self.score(refs, {"a": "가", "b": ""}, timing="a 0.5\nb 0.5\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "files=2  micro-CER=50.00%  RTF=0.2500 (4.0x real-time)")
+
     def test_exact_and_empty_files_both_count(self):
         refs = [{"key": "u", "ref": "你好"}]
         for text, expected in (("你好", "0.00%"), ("", "100.00%")):
