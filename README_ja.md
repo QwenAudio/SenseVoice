@@ -4,6 +4,8 @@
 
 SenseVoiceは、音声認識（ASR）、言語識別（LID）、音声感情認識（SER）、および音響イベント分類（AEC）または音響イベント検出（AED）を含む音声理解能力を備えた音声基盤モデルです。本プロジェクトでは、SenseVoiceモデルの紹介と、複数のタスクテストセットでのベンチマーク、およびモデルの体験に必要な環境のインストールと推論方法を提供します。
 
+**[同じ言葉、違う声の調子](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=emotion)** · 同じ英文を読んだ 2 つの音声を聞いてみましょう。どちらが楽しそうに聞こえますか？ **Compare both on CPU** を押すと、書き起こしとモデルが予測した感情ラベルを並べて確認できます。インストールも録音のアップロードも不要です。
+
 **CPU で 6 秒の音声を書き起こす。** Linux または Apple シリコン搭載の Mac で [CLI をダウンロード](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6)し、[サンプルを実行](https://www.funasr.com/en/llama-cpp.html#sensevoice-cpu)します。Q8 モデル、音声区間検出モデル、音声ファイルの合計は約 256 MB です。`--srt` を付けると字幕を出力できます。マイクでリアルタイム字幕を試すには、[サーバーをソースからビルド](./runtime/llama.cpp/sensevoice-server/README.md#try-live-captions-on-cpu)してください。
 
 <div align="center">  
