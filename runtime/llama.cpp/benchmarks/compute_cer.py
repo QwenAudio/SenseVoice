@@ -94,7 +94,7 @@ def main():
                         seconds = float(fields[1])
                     except ValueError:
                         continue
-                    if math.isfinite(seconds):
+                    if math.isfinite(seconds) and seconds >= 0:
                         times[fields[0]] = seconds
 
     errors = characters = 0
