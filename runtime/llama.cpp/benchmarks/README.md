@@ -15,6 +15,8 @@ python compute_cer.py --refs testset.json --hyp_dir <hyps>/ [--time_file <times>
 Run the scorer with Python 3.9 or later. It uses only the standard library.
 Each entry in the UTF-8 JSON array has a `ref` string and an `id` or `key`.
 Use the same stem in the transcript filename and the optional timing file.
+The final field on each timing line is the compute time in seconds. For
+`take 10.txt`, write `take 10 1.5` to record 1.5 seconds for the stem `take 10`.
 
 | Reference | Transcript | Timing line |
 | --- | --- | --- |

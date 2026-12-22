@@ -128,6 +128,18 @@ class ScoringCoverageTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "files=2  micro-CER=50.00%  RTF=0.2500 (4.0x real-time)")
 
+    def test_timing_uses_the_whole_transcript_stem(self) -> None:
+        """A numeric suffix must not replace the timing of a shorter stem."""
+        refs = [
+            {"id": "take", "ref": "甲", "duration": 3},
+            {"id": "take 10", "ref": "乙", "duration": 5},
+        ]
+        for timing in ("take 0.5\ntake 10 1.5\n", "  take 10 1.5\n  take 0.5\n"):
+            with self.subTest(timing=timing):
+                result = self.score(refs, {"take": "甲", "take 10": "乙"}, timing=timing)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), "files=2  micro-CER=0.00%  RTF=0.2500 (4.0x real-time)")
+
     def test_exact_and_empty_files_both_count(self):
         refs = [{"key": "u", "ref": "你好"}]
         for text, expected in (("你好", "0.00%"), ("", "100.00%")):
