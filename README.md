@@ -174,6 +174,8 @@ python long_audio_no_vad.py meeting.mp3 \
   --overlap-seconds 2
 ```
 
+Use `--chunks-output` to choose a different JSONL file. Both output options take filenames. Keep the input audio, transcript and chunk records at three distinct paths.
+
 The merged transcript removes only exact text repeated across adjacent window
 boundaries. `meeting.chunks.jsonl` retains every raw model response and window
 offset, so nonmatching output is never silently discarded; pass `--no-dedupe`
