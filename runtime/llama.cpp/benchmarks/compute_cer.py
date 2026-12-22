@@ -5,6 +5,7 @@ import argparse
 import json
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 
@@ -56,10 +57,25 @@ def main():
     if not refs:
         parser.error("The reference list is empty")
 
-    transcripts = {
-        file.stem: file for file in args.hyp_dir.iterdir()
-        if file.suffix == ".txt" and file.stem in refs and file.is_file()
-    }
+    # Only unambiguous references can match an alternate Unicode spelling.
+    aliases = {}
+    for stem in refs:
+        normalized = unicodedata.normalize("NFC", stem)
+        aliases[normalized] = stem if normalized not in aliases else None
+
+    transcripts = {}
+    for file in args.hyp_dir.iterdir():
+        if file.suffix != ".txt" or not file.is_file():
+            continue
+        stem = file.stem
+        if stem not in refs:
+            stem = aliases.get(unicodedata.normalize("NFC", stem))
+            if stem is None:
+                continue
+            expected = args.hyp_dir / f"{stem}.txt"
+            if not expected.is_file() or not expected.samefile(file):
+                continue
+        transcripts[stem] = file
     missing = [stem for stem in refs if stem not in transcripts]
     if not transcripts:
         parser.error(f"No matching transcripts in {args.hyp_dir}. Expected files such as {missing[0]}.txt")

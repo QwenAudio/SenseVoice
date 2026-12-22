@@ -2,6 +2,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import unittest
 from pathlib import Path
 
@@ -46,6 +47,29 @@ class ScoringCoverageTest(unittest.TestCase):
                 times.write_text(timing, encoding="utf-8")
                 cmd.extend(["--time_file", times])
             return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
+
+    def test_hangul_filename_normalization(self) -> None:
+        """Match alternate spellings only when the filesystem resolves both."""
+        stem = "녹음"
+        decomposed = unicodedata.normalize("NFD", stem)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / f"{decomposed}.txt").touch()
+            alias = (root / f"{stem}.txt").exists()
+
+        refs = [{"id": stem, "ref": "가", "duration": 2}]
+        result = self.score(refs, {decomposed: "가"}, timing=f"{stem} 0.5\n")
+        if alias:
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), "files=1  micro-CER=0.00%  RTF=0.2500 (4.0x real-time)")
+        else:
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("No matching", result.stderr)
+
+        refs.append({"id": decomposed, "ref": "나"})
+        result = self.score(refs, {decomposed: "나", stem: "가"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("files=1 " if alias else "files=2  micro-CER=0.00%", result.stdout)
 
     def test_no_match_has_no_score(self):
         result = self.score([{"id": "0072", "ref": "你好"}], {"072": "你好"})
