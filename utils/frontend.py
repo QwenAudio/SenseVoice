@@ -292,6 +292,7 @@ class WavFrontendOnline(WavFrontend):
             batch_size == 1
         ), "we support to extract feature online only when the batch size is equal to 1 now"
         waveforms, feats, feats_lengths = self.fbank(input, input_lengths)  # input shape: B T D
+        context = (self.lfr_m - 1) // 2
         if feats.shape[0]:
             self.waveforms = (
                 waveforms
@@ -304,7 +305,10 @@ class WavFrontendOnline(WavFrontend):
                         np.expand_dims(feats[i][0, :], axis=0).repeat((self.lfr_m - 1) // 2, axis=0)
                     )
 
-            if feats_lengths[0] + self.lfr_splice_cache[0].shape[0] >= self.lfr_m:
+            available = feats_lengths[0] + self.lfr_splice_cache[0].shape[0]
+            # A final window needs a real center frame, but its right context
+            # can be padded by apply_lfr.
+            if available >= self.lfr_m or (is_final and available > context):
                 lfr_splice_cache_np = np.stack(self.lfr_splice_cache)  # B T D
                 feats = np.concatenate((lfr_splice_cache_np, feats), axis=1)
                 feats_lengths += lfr_splice_cache_np[0].shape[0]
@@ -342,12 +346,11 @@ class WavFrontendOnline(WavFrontend):
                     self.lfr_splice_cache[i] = np.concatenate(
                         (self.lfr_splice_cache[i], feats[i]), axis=0
                     )
-                return np.empty(0, dtype=np.float32), feats_lengths
-        else:
-            if is_final:
-                self.waveforms = (
-                    waveforms if self.reserve_waveforms is None else self.reserve_waveforms
-                )
+                feats = np.empty(0, dtype=np.float32)
+                feats_lengths = np.zeros(batch_size, dtype=np.int32)
+        elif is_final:
+            self.waveforms = waveforms if self.reserve_waveforms is None else self.reserve_waveforms
+            if self.lfr_splice_cache and self.lfr_splice_cache[0].shape[0] > context:
                 feats = np.stack(self.lfr_splice_cache)
                 feats_lengths = np.zeros(batch_size, dtype=np.int32) + feats.shape[1]
                 feats, feats_lengths, _ = self.lfr_cmvn(feats, feats_lengths, is_final)
