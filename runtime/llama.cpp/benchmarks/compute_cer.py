@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import math
 import re
 import sys
 import unicodedata
@@ -90,9 +91,11 @@ def main():
                 fields = line.strip().rsplit(maxsplit=1)
                 if len(fields) == 2:
                     try:
-                        times[fields[0]] = float(fields[1])
+                        seconds = float(fields[1])
                     except ValueError:
                         continue
+                    if math.isfinite(seconds):
+                        times[fields[0]] = seconds
 
     errors = characters = 0
     runtime = duration = 0.0
