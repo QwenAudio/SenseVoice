@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import math
 import re
 import sys
 import unicodedata
@@ -96,14 +97,29 @@ def main():
 
     errors = characters = 0
     runtime = duration = 0.0
+    skipped = 0
     for stem, file in transcripts.items():
         ref = normalize_zh(refs[stem]["ref"])
         hyp = normalize_zh(file.read_text(encoding="utf-8"))
         errors += edist(ref, hyp)
         characters += len(ref)
         if stem in times and "duration" in refs[stem]:
-            runtime += times[stem]
-            duration += float(refs[stem]["duration"])
+            try:
+                seconds = float(refs[stem]["duration"])
+            except (TypeError, ValueError, OverflowError):
+                skipped += 1
+                continue
+            elapsed = times[stem]
+            if not math.isfinite(seconds) or seconds <= 0 or not math.isfinite(elapsed) or elapsed < 0:
+                skipped += 1
+                continue
+            runtime += elapsed
+            duration += seconds
+    if skipped:
+        print(
+            f"Warning: RTF excludes {skipped} timed transcript(s) with invalid duration or compute time",
+            file=sys.stderr,
+        )
     if characters == 0:
         parser.error("Matched transcripts have no reference characters after normalization")
 
