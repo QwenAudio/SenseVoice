@@ -139,6 +139,18 @@ class LongAudioNoVadTest(unittest.TestCase):
                 write_outputs_atomically(path, path, "merged", [])
             self.assertEqual(path.read_bytes(), b"existing")
 
+    def test_directory_as_transcript_path_keeps_previous_chunks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "chunks.jsonl"
+            path.write_bytes(b"previous")
+            with self.assertRaisesRegex(ValueError, "directory"):
+                write_outputs_atomically(Path(tmp), path, "merged", [])
+            self.assertEqual(path.read_bytes(), b"previous")
+            directory = Path(tmp) / "new"
+            with self.assertRaisesRegex(ValueError, "directory"):
+                write_outputs_atomically(directory, directory / "chunks.jsonl", "merged", [])
+            self.assertFalse(directory.exists())
+
     def test_ffmpeg_stream_decodes_container_audio_to_mono_16khz_pcm(self):
         samples = np.array([0, 1000, -1000, 2000], dtype=np.int16)
         with tempfile.TemporaryDirectory() as tmp:

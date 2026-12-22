@@ -141,17 +141,21 @@ def merge_transcripts(texts, *, min_overlap_chars=4, max_overlap_chars=200):
     return merged
 
 
-def _check_distinct_paths(*paths):
+def _check_output_paths(text_path, jsonl_path, input_path=None):
     """Check the resolved destinations before creating or replacing files."""
-    if len({path.resolve() for path in paths}) != len(paths):
+    text, chunks = text_path.resolve(), jsonl_path.resolve()
+    if text == chunks or (input_path is not None and input_path.resolve() in (text, chunks)):
         raise ValueError("Input audio, transcript and chunk records need distinct paths")
+    for path, other in ((text, chunks), (chunks, text)):
+        if path.is_dir() or path in other.parents:
+            raise ValueError(f"Output path {path} is a directory. Provide a filename.")
 
 
 def write_outputs_atomically(text_path, jsonl_path, merged_text, chunks):
     """Publish merged text and lossless chunk records only after both serialize."""
     text_path = Path(text_path)
     jsonl_path = Path(jsonl_path)
-    _check_distinct_paths(text_path, jsonl_path)
+    _check_output_paths(text_path, jsonl_path)
     text_path.parent.mkdir(parents=True, exist_ok=True)
     jsonl_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -190,10 +194,10 @@ def _parse_args():
     parser.add_argument("--no-dedupe", action="store_true")
     parser.add_argument("--no-itn", action="store_true")
     args = parser.parse_args()
-    if args.chunks_output is None:
-        args.chunks_output = args.output.with_suffix(".chunks.jsonl")
     try:
-        _check_distinct_paths(args.input, args.output, args.chunks_output)
+        if args.chunks_output is None:
+            args.chunks_output = args.output.with_suffix(".chunks.jsonl")
+        _check_output_paths(args.output, args.chunks_output, args.input)
     except ValueError as error:
         parser.error(str(error))
     return args

@@ -219,6 +219,8 @@ python long_audio_no_vad.py meeting.mp3 \
   --overlap-seconds 2
 ```
 
+可用 `--chunks-output` 指定分段记录的 JSONL 文件。两个输出参数都需要填写文件名。输入音频、全文和分段记录应使用三个不同的路径。
+
 合并文本只删除相邻窗口边界处完全相同的重复文字。`meeting.chunks.jsonl` 会保留每个
 窗口的原始模型输出和窗口偏移，因此不匹配的内容不会被静默丢弃；传入 `--no-dedupe`
 可连完全匹配的去重也关闭。窗口偏移是输入窗口边界，并非逐词时间戳。此路径避免把
