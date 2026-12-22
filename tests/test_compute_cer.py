@@ -128,10 +128,10 @@ class ScoringCoverageTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "files=2  micro-CER=50.00%  RTF=0.2500 (4.0x real-time)")
 
-    def test_nonfinite_compute_time_excludes_only_the_timing(self) -> None:
-        """Keep the transcript in CER when its compute time is not finite."""
+    def test_invalid_compute_time_excludes_only_the_timing(self) -> None:
+        """Keep the transcript in CER when the reported time is negative or nonfinite."""
         refs = [{"id": "a", "ref": "가", "duration": 2}, {"id": "b", "ref": "나", "duration": 3}]
-        for value in ("NaN", "inf", "-inf"):
+        for value in ("-0.25", "NaN", "inf", "-inf"):
             with self.subTest(value=value):
                 result = self.score(refs, {"a": "가", "b": ""}, timing=f"a 0.5\nb {value}\n")
                 self.assertEqual(result.returncode, 0, result.stderr)
