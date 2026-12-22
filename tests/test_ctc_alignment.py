@@ -17,6 +17,16 @@ _FRAMES = [
 
 
 class CtcAlignmentTests(unittest.TestCase):
+    def test_large_labels_and_state_indices_are_not_truncated(self):
+        targets = torch.tensor([[300, 301] * 70])
+        frames = targets.size(1)
+        emissions = torch.full((1, frames, 302), -10.0)
+        emissions[0, torch.arange(frames), targets[0]] = 0
+        lengths = torch.tensor([frames])
+        aligned = ctc_forced_align(emissions, targets, lengths, lengths)
+        self.assertEqual(aligned.dtype, targets.dtype)
+        self.assertTrue(torch.equal(aligned, targets))
+
     def test_frames_past_the_length_do_not_move_the_alignment(self):
         frames = torch.tensor(_FRAMES)
         extra = torch.tensor([[0.0, -8.0, -8.0, -8.0, -8.0]])
