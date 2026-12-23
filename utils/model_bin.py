@@ -81,22 +81,25 @@ class SenseVoiceSmallONNX:
 
         language_ids = query_ids(language, "language")
         textnorm_ids = query_ids(textnorm, "textnorm")
-        asr_res = []
+        asr_res = ["" if tokenizer is not None else [] for _ in waveform_list]
         for beg_idx in range(0, waveform_nums, self.batch_size):
             end_idx = min(waveform_nums, beg_idx + self.batch_size)
             feats, feats_len = self.extract_feat(waveform_list[beg_idx:end_idx])
+            valid = np.flatnonzero(feats_len)
+            if not valid.size:
+                continue
+            if valid.size != len(feats_len):
+                feats, feats_len = feats[valid], feats_len[valid]
+            rows = beg_idx + valid
             ctc_logits, encoder_out_lens = self.infer(
-                feats, feats_len, language_ids[beg_idx:end_idx], textnorm_ids[beg_idx:end_idx]
+                feats, feats_len, language_ids[rows], textnorm_ids[rows]
             )
             ctc_logits = torch.from_numpy(ctc_logits).float()
-            for logits, length in zip(ctc_logits, encoder_out_lens):
+            for row, logits, length in zip(rows, ctc_logits, encoder_out_lens):
                 yseq = logits[:length.item()].argmax(dim=-1)
                 yseq = torch.unique_consecutive(yseq, dim=-1)
                 token_int = yseq[yseq != self.blank_id].tolist()
-                if tokenizer is not None:
-                    asr_res.append(tokenizer.tokens2text(token_int))
-                else:
-                    asr_res.append(token_int)
+                asr_res[row] = tokenizer.tokens2text(token_int) if tokenizer is not None else token_int
         return asr_res
 
     def load_data(self, wav_content: Union[str, np.ndarray, List[str]], fs: int = None) -> List:
@@ -119,7 +122,13 @@ class SenseVoiceSmallONNX:
         feats, feats_len = [], []
         for waveform in waveform_list:
             speech, _ = self.frontend.fbank(waveform)
-            feat, feat_len = self.frontend.lfr_cmvn(speech)
+            if len(speech):
+                feat, feat_len = self.frontend.lfr_cmvn(speech)
+            else:
+                # LFR needs a first frame for padding. Keep a zero-length row
+                # with the same feature width as the other recordings.
+                feat = speech.reshape(0, speech.shape[1] * self.frontend.lfr_m)
+                feat_len = 0
             feats.append(feat)
             feats_len.append(feat_len)
 
