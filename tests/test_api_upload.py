@@ -60,6 +60,17 @@ class AudioUploadTest(unittest.TestCase):
         self.assertEqual(mp3.dtype, torch.float32)
         self.assertGreater(mp3.abs().max().item(), 0.1)
 
+    def test_clean_text_preserves_speech_between_tags(self):
+        raw = "<|zh|><|NEUTRAL|>你好<|en|><|Speech|>hello"
+        result = ([{"key": "test.wav", "text": raw}], {})
+        wav = encode(torch.zeros(1600), 16000)
+        with patch.object(self.model.inference, "return_value", result):
+            response = self.client.post("/api/v1/asr", files={"files": ("test.wav", wav)})
+        self.assertEqual(response.status_code, 200)
+        item = response.json()["result"][0]
+        self.assertEqual(item["raw_text"], raw)
+        self.assertEqual(item["clean_text"], "你好hello")
+
     def test_existing_decoder_is_preferred(self):
         audio = torch.ones(1, 320)
         with patch.object(torchaudio, "load", return_value=(audio, 16000)):
