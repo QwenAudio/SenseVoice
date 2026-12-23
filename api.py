@@ -34,7 +34,7 @@ m, kwargs = SenseVoiceSmall.from_pretrained(
 )
 m.eval()
 
-regex = r"<\|.*\|>"
+regex = r"<\|.*?\|>"
 
 app = FastAPI()
 
