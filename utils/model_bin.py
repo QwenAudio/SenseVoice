@@ -73,29 +73,30 @@ class SenseVoiceSmallONNX:
                  **kwargs) -> List:
         waveform_list = self.load_data(wav_content, self.frontend.opts.frame_opts.samp_freq)
         waveform_nums = len(waveform_list)
+
+        def query_ids(values, name):
+            if len(values) not in (1, waveform_nums):
+                raise ValueError(f"{name} must contain one ID or one ID per waveform")
+            return np.broadcast_to(np.asarray(values, dtype=np.int32), (waveform_nums,))
+
+        language_ids = query_ids(language, "language")
+        textnorm_ids = query_ids(textnorm, "textnorm")
         asr_res = []
         for beg_idx in range(0, waveform_nums, self.batch_size):
             end_idx = min(waveform_nums, beg_idx + self.batch_size)
             feats, feats_len = self.extract_feat(waveform_list[beg_idx:end_idx])
-            ctc_logits, encoder_out_lens = self.infer(feats, 
-                                 feats_len, 
-                                 np.array(language, dtype=np.int32), 
-                                 np.array(textnorm, dtype=np.int32)
-                                 )
-            # back to torch.Tensor
+            ctc_logits, encoder_out_lens = self.infer(
+                feats, feats_len, language_ids[beg_idx:end_idx], textnorm_ids[beg_idx:end_idx]
+            )
             ctc_logits = torch.from_numpy(ctc_logits).float()
-            # support batch_size=1 only currently
-            x = ctc_logits[0, : encoder_out_lens[0].item(), :]
-            yseq = x.argmax(dim=-1)
-            yseq = torch.unique_consecutive(yseq, dim=-1)
-
-            mask = yseq != self.blank_id
-            token_int = yseq[mask].tolist()
-            
-            if tokenizer is not None:
-                asr_res.append(tokenizer.tokens2text(token_int))
-            else:
-                asr_res.append(token_int)
+            for logits, length in zip(ctc_logits, encoder_out_lens):
+                yseq = logits[:length.item()].argmax(dim=-1)
+                yseq = torch.unique_consecutive(yseq, dim=-1)
+                token_int = yseq[yseq != self.blank_id].tolist()
+                if tokenizer is not None:
+                    asr_res.append(tokenizer.tokens2text(token_int))
+                else:
+                    asr_res.append(token_int)
         return asr_res
 
     def load_data(self, wav_content: Union[str, np.ndarray, List[str]], fs: int = None) -> List:
