@@ -134,10 +134,10 @@ SenseVoiceは音声データのみでトレーニングされていますが、�
 # 環境インストール 🐍
 
 ```shell
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
-SenseVoiceSmall のサンプルと FunASR の話者分離パイプラインには `funasr>=1.3.26` が必要です。以前にこのリポジトリをインストール済みの場合は、デモを再実行する前に `pip install -U "funasr>=1.3.26"` を実行してください。
+サンプルと話者ダイアライゼーションには `funasr>=1.3.26` が必要です。上のコマンドは不足している依存関係をインストールし、互換性のあるバージョンを維持します。FunASR だけを更新する場合は `python -m pip install -U funasr` を実行してください。
 
 <a name="用法教程"></a>
 # 使用方法 🛠️
@@ -265,8 +265,10 @@ print(text)
 
 #### ONNX
 
+ONNX 用に新しい環境を作成する場合は Python 3.12 を推奨します。長い録音を扱う `onnx-asr` のサンプルには Python 3.11 以降が必要です。
+
 ```bash
-python -m pip install funasr-onnx==0.4.12 "modelscope>=1.38.1"
+python -m pip install "funasr-onnx>=0.4.12" "modelscope>=1.38.1"
 python demo_onnx.py
 ```
 
@@ -279,7 +281,7 @@ python demo_onnx.py
 [このリポジトリのアダプター](./demo_onnx_asr.py)を使います。まず英語のサンプルで試せます。
 
 ```bash
-python -m pip install funasr-onnx==0.4.12 "modelscope>=1.38.1" "onnx-asr[hub]==0.13.0"
+python -m pip install "funasr-onnx>=0.4.12" "modelscope>=1.38.1" "onnx-asr[hub]>=0.13.0"
 python demo_onnx_asr.py --vad
 ```
 
@@ -292,7 +294,7 @@ python demo_onnx_asr.py --vad
 #### LibTorch
 
 ```bash
-python -m pip install -r requirements.txt funasr-torch==0.1.7
+python -m pip install -r requirements.txt "funasr-torch>=0.1.7"
 python demo_libtorch.py
 ```
 
@@ -353,7 +355,6 @@ docker run --rm --gpus all -p 50000:50000 -v sensevoice-models:/models sensevoic
 ### トレーニング環境のインストール
 
 ```shell
-python -m pip install -U funasr
 python -m pip install -r requirements.txt
 command -v sensevoice2jsonl funasr-train-ds torchrun
 ```

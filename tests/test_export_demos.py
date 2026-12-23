@@ -1,5 +1,6 @@
 """Exercise both standalone runtime examples without downloading a model."""
 
+import re
 import runpy
 import sys
 import tempfile
@@ -65,7 +66,18 @@ class ExportDemoTest(unittest.TestCase):
         for name in ("README.md", "README_zh.md", "README_ja.md"):
             with self.subTest(name=name):
                 guide = (ROOT / name).read_text(encoding="utf-8")
-                for script in ("demo_onnx.py", "demo_libtorch.py"):
+                for script in ("demo_onnx.py", "demo_onnx_asr.py --vad", "demo_libtorch.py"):
                     self.assertIn(f"python {script}", guide)
                 self.assertIn('textnorm="withitn"', guide)
                 self.assertNotIn(".cache/modelscope/hub/", guide)
+
+    def test_default_installs_keep_compatible_packages(self):
+        for name in ("README.md", "README_zh.md", "README_ja.md"):
+            with self.subTest(name=name):
+                guide = (ROOT / name).read_text(encoding="utf-8")
+                installs = re.findall(r"^(?:python -m )?pip install (.+)$", guide, re.M)
+                for package in ("funasr-onnx", "funasr-torch", "onnx-asr[hub]"):
+                    self.assertTrue(any(package in line for line in installs), package)
+                for line in installs:
+                    self.assertNotIn("==", line)
+                    self.assertNotRegex(line, r"(?:^|\s)(?:-U|--upgrade)(?:\s|$)")

@@ -141,10 +141,10 @@ SenseVoice 是具有音频理解能力的音频基础模型，包括语音识别
 # 安装依赖环境 🐍
 
 ```shell
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
-SenseVoiceSmall 示例与 FunASR 组合说话人分离路径需要 `funasr>=1.3.26`。如果你之前已经安装过本仓库，请先执行 `pip install -U "funasr>=1.3.26"`，再重新运行 demo。
+示例与说话人分离流程需要 `funasr>=1.3.26`。上面的命令会补齐依赖，保留已安装的兼容版本。如需单独升级 FunASR，可运行 `python -m pip install -U funasr`。
 
 <a name="用法教程"></a>
 
@@ -281,8 +281,10 @@ Undo
 
 #### ONNX
 
+新建 ONNX 环境推荐使用 Python 3.12。可选的 `onnx-asr` 长录音示例需要 Python 3.11 或更高版本。
+
 ```bash
-python -m pip install funasr-onnx==0.4.12 "modelscope>=1.38.1"
+python -m pip install "funasr-onnx>=0.4.12" "modelscope>=1.38.1"
 python demo_onnx.py
 ```
 
@@ -294,7 +296,7 @@ python demo_onnx.py
 要用 [onnx-asr](https://github.com/istupakov/onnx-asr) 分段转写长录音，可先用[本仓库的适配示例](./demo_onnx_asr.py)试跑英文样本。
 
 ```bash
-python -m pip install funasr-onnx==0.4.12 "modelscope>=1.38.1" "onnx-asr[hub]==0.13.0"
+python -m pip install "funasr-onnx>=0.4.12" "modelscope>=1.38.1" "onnx-asr[hub]>=0.13.0"
 python demo_onnx_asr.py --vad
 ```
 
@@ -306,7 +308,7 @@ python demo_onnx_asr.py --vad
 #### LibTorch
 
 ```bash
-python -m pip install -r requirements.txt funasr-torch==0.1.7
+python -m pip install -r requirements.txt "funasr-torch>=0.1.7"
 python demo_libtorch.py
 ```
 
@@ -377,7 +379,6 @@ docker run --rm -e SENSEVOICE_DEVICE=cpu -p 50000:50000 -v sensevoice-models:/mo
 ### 安装训练环境
 
 ```shell
-python -m pip install -U funasr
 python -m pip install -r requirements.txt
 command -v sensevoice2jsonl funasr-train-ds torchrun
 ```
