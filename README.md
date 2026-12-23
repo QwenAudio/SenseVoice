@@ -104,10 +104,10 @@ In the benchmark setup shown below, SenseVoiceSmall uses a non-autoregressive en
 # Requirements
 
 ```shell
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
-SenseVoiceSmall examples and the composed FunASR diarization path require `funasr>=1.3.26`. If you installed this repository earlier, run `pip install -U "funasr>=1.3.26"` before retrying the demos.
+The examples and the speaker diarization pipeline require `funasr>=1.3.26`. The command above installs missing requirements and keeps compatible versions. To upgrade FunASR separately, run `python -m pip install -U funasr`.
 
 <a name="Usage"></a>
 # Usage
@@ -278,8 +278,10 @@ download the required files on first use.
 
 #### ONNX
 
+For a new ONNX environment, use Python 3.12. The optional `onnx-asr` example requires Python 3.11 or later.
+
 ```bash
-python -m pip install funasr-onnx==0.4.12 "modelscope>=1.38.1"
+python -m pip install "funasr-onnx>=0.4.12" "modelscope>=1.38.1"
 python demo_onnx.py
 ```
 
@@ -292,7 +294,7 @@ To transcribe longer recordings with [onnx-asr](https://github.com/istupakov/onn
 use [the adapter in this repository](./demo_onnx_asr.py). Try the English clip first.
 
 ```bash
-python -m pip install funasr-onnx==0.4.12 "modelscope>=1.38.1" "onnx-asr[hub]==0.13.0"
+python -m pip install "funasr-onnx>=0.4.12" "modelscope>=1.38.1" "onnx-asr[hub]>=0.13.0"
 python demo_onnx_asr.py --vad
 ```
 
@@ -305,7 +307,7 @@ and optionally `--vad-dir DIR` containing `silero_vad.onnx`.
 #### LibTorch
 
 ```bash
-python -m pip install -r requirements.txt funasr-torch==0.1.7
+python -m pip install -r requirements.txt "funasr-torch>=0.1.7"
 python demo_libtorch.py
 ```
 
@@ -391,7 +393,6 @@ docker compose up --build
 ### Requirements
 
 ```shell
-python -m pip install -U funasr
 python -m pip install -r requirements.txt
 command -v sensevoice2jsonl funasr-train-ds torchrun
 ```
