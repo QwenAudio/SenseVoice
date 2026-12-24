@@ -4,7 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BASE_LICENSE = (
     "https://github.com/modelscope/FunASR/blob/"
-    "58830eca4012644aac0c3218c3ccc7d98f003fda/MODEL_LICENSE"
+    "414a50e35713c11d500c0dfe38741a028a8dfab3/MODEL_LICENSE"
 )
 
 
@@ -40,3 +40,12 @@ def test_model_license_covers_both_distributions_and_derivatives():
         assert marker in notice
     assert "Version: 1.1" in agreement
     assert "FunASR 模型开源协议" in agreement
+
+
+def test_model_license_records_the_revision_date_in_both_languages():
+    text = (ROOT / "MODEL_LICENSE.md").read_text(encoding="utf-8")
+    agreement = text.split("```text\n", 1)[1].split("\n```", 1)[0]
+    assert "Terms revised on 2024-11-20." in agreement
+    assert "本版条款修订于 2024-11-20。" in agreement
+    assert agreement.count("2023 Alibaba Group.") == 2
+    assert agreement.count("2023 阿里巴巴集团。") == 2

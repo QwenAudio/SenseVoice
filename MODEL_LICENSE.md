@@ -1,6 +1,6 @@
 # SenseVoiceSmall model license
 
-This file covers the official [SenseVoiceSmall weights on Hugging Face](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) and [ModelScope](https://modelscope.cn/models/iic/SenseVoiceSmall) and their derivatives. The [FunASR Model Open Source License Agreement v1.1](https://github.com/modelscope/FunASR/blob/58830eca4012644aac0c3218c3ccc7d98f003fda/MODEL_LICENSE) applies. Its full English and Chinese text follows the clarification below.
+This file covers the official [SenseVoiceSmall weights on Hugging Face](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) and [ModelScope](https://modelscope.cn/models/iic/SenseVoiceSmall) and their derivatives. The [FunASR Model Open Source License Agreement v1.1](https://github.com/modelscope/FunASR/blob/414a50e35713c11d500c0dfe38741a028a8dfab3/MODEL_LICENSE) applies. Its full English and Chinese text follows the clarification below.
 
 ## Commercial use of SenseVoiceSmall
 
@@ -18,7 +18,7 @@ When redistributing weights, we recommend including this file and identifying an
 
 ## SenseVoiceSmall 商用说明
 
-本说明适用于 [Hugging Face](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) 和 [ModelScope](https://modelscope.cn/models/iic/SenseVoiceSmall) 发布的官方 SenseVoiceSmall 权重及其衍生权重。适用协议为 [FunASR 模型开源协议 v1.1](https://github.com/modelscope/FunASR/blob/58830eca4012644aac0c3218c3ccc7d98f003fda/MODEL_LICENSE)，中英文原文附后。
+本说明适用于 [Hugging Face](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) 和 [ModelScope](https://modelscope.cn/models/iic/SenseVoiceSmall) 发布的官方 SenseVoiceSmall 权重及其衍生权重。适用协议为 [FunASR 模型开源协议 v1.1](https://github.com/modelscope/FunASR/blob/414a50e35713c11d500c0dfe38741a028a8dfab3/MODEL_LICENSE)，中英文原文附后。
 
 **允许商用。** 对于 SenseVoiceSmall，第 3 条说明责任和风险，其中“仅作为参考和学习使用”的表述不限制第 2.1 条所允许的商业使用。遵守协议的前提下，以下场景无需另行申请商用授权。
 
@@ -38,8 +38,9 @@ When redistributing weights, we recommend including this file and identifying an
 FunASR Model Open Source License Agreement
 
 Version: 1.1
+Terms revised on 2024-11-20. This date does not set an expiration date for the license.
 
-Copyright (C) [2023-2028] [Alibaba Group]. All rights reserved.
+Copyright (C) 2023 Alibaba Group. All rights reserved.
 
 Thank you for choosing the FunASR open-source model. The FunASR open-source model includes a range of free and open industrial models for you to use, modify, share, and learn from.
 
@@ -86,14 +87,15 @@ This agreement is governed by the laws of [Country/Region]. If any provision is 
 
 If you have any questions or comments regarding this agreement, please contact us.
 
-Copyright © [2023-2028] [Alibaba Group]. All rights reserved.
+Copyright © 2023 Alibaba Group. All rights reserved.
 
 
 FunASR 模型开源协议
 
 版本号：1.1
+本版条款修订于 2024-11-20。该日期不代表许可到期日。
 
-版权所有 (C) [2023-2028] [阿里巴巴集团]。保留所有权利。
+版权所有 (C) 2023 阿里巴巴集团。保留所有权利。
 
 感谢您选择 FunASR 开源模型。FunASR 开源模型包含一系列免费且开源的工业模型，让大家可以使用、修改、分享和学习该模型。
 
@@ -141,5 +143,5 @@ FunASR 模型开源协议
 
 如果您对本协议有任何问题或意见，请联系我们。
 
-版权所有© [2023-2028] [阿里巴巴集团]。保留所有权利。
+版权所有 © 2023 阿里巴巴集团。保留所有权利。
 ```

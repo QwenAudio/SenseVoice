@@ -532,7 +532,7 @@ python webui.py
 ## 许可证
 
 - 本仓库源码采用 [MIT License](./LICENSE)。
-- **SenseVoiceSmall 权重允许商用**，适用 [FunASR 模型开源协议 v1.1](https://github.com/modelscope/FunASR/blob/58830eca4012644aac0c3218c3ccc7d98f003fda/MODEL_LICENSE)。可用于付费应用或在线服务，可分发原始或转换后的权重，也可将微调权重保留为私有。请注明出处和作者信息，并保留 SenseVoiceSmall 模型名称。
+- **SenseVoiceSmall 权重允许商用**，适用 [FunASR 模型开源协议 v1.1](https://github.com/modelscope/FunASR/blob/414a50e35713c11d500c0dfe38741a028a8dfab3/MODEL_LICENSE)。可用于付费应用或在线服务，可分发原始或转换后的权重，也可将微调权重保留为私有。请注明出处和作者信息，并保留 SenseVoiceSmall 模型名称。
 - 第 3 条的含义、应用分发、第三方转换和署名示例详见 [SenseVoiceSmall 模型许可与商用说明](./MODEL_LICENSE.md)。其他模型请查阅相应模型卡。
 
 # 联系我们
