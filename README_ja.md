@@ -479,6 +479,12 @@ python webui.py
 - [streaming-sensevoice](https://github.com/pengzhendong/streaming-sensevoice) ストリーム型SenseVoiceは、チャンク（chunk）方式で推論を行います。擬似ストリーミング処理を実現するために、一部の精度を犠牲にして切り捨て注意機構（truncated attention）を採用しています。さらに、この技術はCTCプレフィックスビームサーチ（CTC prefix beam search）とホットワード強化機能もサポートしています。
 - [OmniSenseVoice](https://github.com/lifeiteng/OmniSenseVoice) は、超高速推論とバッチ処理のために最適化されています。
 - [SenseVoice Hotword](https://www.modelscope.cn/models/dengcunqin/SenseVoiceSmall_hotword)，ニューラルネットワークホットワード強化，[WeNetにおけるCPPNベースのニューラルネットワークホットワード強化のオープンソース](https://mp.weixin.qq.com/s/1QkIvh8j7rrUjRyWOgAvdA)。
+## ライセンス
+
+- このリポジトリのソースコードには [MIT ライセンス](./LICENSE) が適用されます。
+- **SenseVoiceSmall の重みは商用利用できます**。[FunASR モデルライセンス v1.1](https://github.com/modelscope/FunASR/blob/58830eca4012644aac0c3218c3ccc7d98f003fda/MODEL_LICENSE) に従い、有料アプリやクラウドサービスでの利用、元の重みや変換後の重みの再配布が可能です。微調整後の重みは非公開のままにできます。出典と著者を明記し、SenseVoiceSmall のモデル名を保持してください。
+- 第 3 条の解釈、アプリへの同梱、第三者による変換、クレジット表記例は [SenseVoiceSmall のモデルライセンス](./MODEL_LICENSE.md) をご覧ください。他のモデルについては各モデルカードをご確認ください。
+
 # お問い合わせ
 
 使用中に問題が発生した場合は、githubページで直接Issuesを提起できます。音声に興味のある方は、以下のDingTalkグループQRコードをスキャンしてコミュニティグループに参加し、交流と議論を行ってください。
