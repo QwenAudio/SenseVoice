@@ -532,8 +532,8 @@ python webui.py
 ## 许可证
 
 - 本仓库源码采用 [MIT License](./LICENSE)。
-- 模型权重单独发布，并以各模型卡标注的条款为准。官方 [SenseVoiceSmall 模型卡](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) 链接至 [FunASR 模型开源协议](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE)；其他制品和转换版本可能标注不同条款，使用前请核对对应模型卡。
-- 关于 [FunASR 模型开源协议 v1.1](https://github.com/modelscope/FunASR/blob/58830eca4012644aac0c3218c3ccc7d98f003fda/MODEL_LICENSE) 中商用及衍生权重的问题，[SenseVoiceSmall 许可讨论 #334](https://github.com/QwenAudio/SenseVoice/issues/334) 仍未关闭。该 issue 已[重新打开，等待许可方/核心维护者确认](https://github.com/QwenAudio/SenseVoice/issues/334#issuecomment-5463240506)，不应将早期回复视为最终确认。请核对所用具体制品及版本对应的模型卡和许可文本。
+- **SenseVoiceSmall 权重允许商用**，适用 [FunASR 模型开源协议 v1.1](https://github.com/modelscope/FunASR/blob/58830eca4012644aac0c3218c3ccc7d98f003fda/MODEL_LICENSE)。可用于付费应用或在线服务，可分发原始或转换后的权重，也可将微调权重保留为私有。请注明出处和作者信息，并保留 SenseVoiceSmall 模型名称。
+- 第 3 条的含义、应用分发、第三方转换和署名示例详见 [SenseVoiceSmall 模型许可与商用说明](./MODEL_LICENSE.md)。其他模型请查阅相应模型卡。
 
 # 联系我们
 
