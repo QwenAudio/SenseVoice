@@ -7,7 +7,7 @@ and requires no Python interpreter.
 Provides two OpenAI-compatible surfaces:
 
 - **REST** `POST /v1/audio/transcriptions` — transcribe an uploaded audio file
-  (any format decodable by miniaudio → 16k mono) in `json` / `text` /
+  (WAV, MP3 or FLAC, decoded to 16 kHz mono) in `json` / `text` /
   `verbose_json` / `srt` / `vtt`, or as an SSE stream.
 - **Realtime WebSocket** `/v1/realtime?intent=transcription` — stream base64
   PCM16 chunks and receive incremental **partial** transcripts plus VAD
@@ -113,8 +113,15 @@ cmake --build build -j
 
 ## REST: file transcription
 
-Upload any audio file (wav/mp3/flac/ogg/...). FSMN-VAD segments it internally;
+Upload a WAV, MP3 or FLAC file. FSMN-VAD segments it internally;
 each segment is transcribed and results are concatenated.
+
+The default build cannot decode Ogg Opus or Ogg Vorbis. Convert these files
+to WAV before uploading, for example with FFmpeg:
+
+```bash
+ffmpeg -i audio.ogg -ar 16000 -ac 1 -c:a pcm_s16le audio.wav
+```
 
 ```bash
 # plain JSON (default)
