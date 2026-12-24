@@ -75,6 +75,16 @@ def compute_metrics(references, predictions):
     }
 
 
+def _unique_fields(pairs):
+    """Reject repeated fields before JSON decoding can discard a path or label."""
+    fields = {}
+    for key, value in pairs:
+        if key in fields:
+            raise ValueError(f"duplicate JSON field {key!r}")
+        fields[key] = value
+    return fields
+
+
 def read_manifest(path):
     records = []
     with Path(path).open(encoding="utf-8") as stream:
@@ -82,7 +92,7 @@ def read_manifest(path):
             if not line.strip():
                 continue
             try:
-                record = json.loads(line)
+                record = json.loads(line, object_pairs_hook=_unique_fields)
                 if not isinstance(record, dict):
                     raise ValueError("expected a JSON object")
                 if not isinstance(record.get("audio"), str) or not record["audio"].strip():

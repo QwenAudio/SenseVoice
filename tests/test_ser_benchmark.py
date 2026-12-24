@@ -60,6 +60,8 @@ def test_extract_emotion_rejects_output_without_an_emotion_tag():
     "bad_record",
     [
         '{"audio": "second.wav", "label": "calm"}',
+        '{"audio": "second.wav", "label": "sad", "label": "happy"}',
+        '{"audio": "second.wav", "audio": "other.wav", "label": "sad"}',
         '{"audio": " ", "label": "happy"}',
         '{"audio": "second.wav"}',
         '[]',
