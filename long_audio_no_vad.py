@@ -136,7 +136,9 @@ def merge_transcripts(texts, *, min_overlap_chars=4, max_overlap_chars=200):
         remainder = current[overlap:]
         if not remainder:
             continue
-        separator = "" if merged[-1:].isspace() or remainder[:1].isspace() else " "
+        # After an exact overlap the next window already supplies the boundary,
+        # including any space before the next word.
+        separator = "" if overlap else " "
         merged += separator + remainder
     return merged
 

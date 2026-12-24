@@ -93,6 +93,18 @@ class LongAudioNoVadTest(unittest.TestCase):
             "repeat unrelated",
         )
 
+    def test_overlap_preserves_spacing_in_the_second_window(self):
+        cases = [
+            (["turn left", "LEFT, then stop"], "turn left, then stop"),
+            (["a useful test", "testing method"], "a useful testing method"),
+            (["今天阳光明媚", "阳光明媚。"], "今天阳光明媚。"),
+            (["可以实时识别", "实时识别语音"], "可以实时识别语音"),
+            (["turn left", "left now"], "turn left now"),
+        ]
+        for chunks, expected in cases:
+            with self.subTest(chunks=chunks):
+                self.assertEqual(merge_transcripts(chunks), expected)
+
     def test_atomic_outputs_keep_raw_chunks_when_merged_text_deduplicates(self):
         chunks = [
             {"index": 0, "start_ms": 0, "end_ms": 6000, "raw_text": "alpha beta"},
