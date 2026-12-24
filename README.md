@@ -577,7 +577,7 @@ Open the local URL, choose the `en` example and click **Start** to transcribe it
 ## License
 
 - Source code in this repository is licensed under the [MIT License](./LICENSE).
-- **SenseVoiceSmall weights may be used commercially** under the [FunASR Model Open Source License Agreement v1.1](https://github.com/modelscope/FunASR/blob/58830eca4012644aac0c3218c3ccc7d98f003fda/MODEL_LICENSE). You may run paid apps or hosted services, distribute original or converted weights, and keep fine-tuned weights private. Credit the source and authors and retain the SenseVoiceSmall name.
+- **SenseVoiceSmall weights may be used commercially** under the [FunASR Model Open Source License Agreement v1.1](https://github.com/modelscope/FunASR/blob/414a50e35713c11d500c0dfe38741a028a8dfab3/MODEL_LICENSE). You may run paid apps or hosted services, distribute original or converted weights, and keep fine-tuned weights private. Credit the source and authors and retain the SenseVoiceSmall name.
 - See the [SenseVoiceSmall model license and attribution example](./MODEL_LICENSE.md) for §3, app distribution and third-party conversions. Check the specific model card for other models.
 
 <a name="Community"></a>
