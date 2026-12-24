@@ -38,11 +38,17 @@ command exit with an error. A genuine exact match still reports `0.00%`.
 
 ## Producing hypotheses
 
-FunASR (this runtime), per clip:
+Run one example per clip from `runtime/llama.cpp`, with `k` set to the file stem.
+Check that the command succeeds before scoring the transcript.
+
+SenseVoiceSmall prints text when the GGUF contains `sv.vocab`. Omit `--ids`:
 ```bash
-# SenseVoice / Paraformer: ids -> detok
-build/bin/llama-funasr-sensevoice -m sensevoice-small.gguf -a $k.wav > $k.ids
-python ../sensevoice/detok.py <model>/chn_jpn_yue_eng_ko_spectok.bpe.model $k.ids > $k.txt
+build/bin/llama-funasr-sensevoice -m sensevoice-small-q8.gguf -a "$k.wav" > "$k.txt"
+```
+
+Other FunASR models:
+```bash
+# Paraformer: ids -> detok
 build/bin/llama-funasr-paraformer -m paraformer.gguf -a $k.wav > $k.ids
 python ../paraformer/detok_paraformer.py <model>/tokens.json $k.ids > $k.txt
 # Fun-ASR-Nano: text directly
