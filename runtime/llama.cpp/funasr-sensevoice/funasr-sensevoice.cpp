@@ -42,7 +42,8 @@ static std::vector<float> compute_fbank(std::vector<float> wav,int&T_out){
   std::vector<std::vector<float>> fb(NMEL,std::vector<float>(NBIN,0.0f));
   for(int m=0;m<NMEL;m++){float L=ml+m*dm,C=ml+(m+1)*dm,R=ml+(m+2)*dm;
     for(int k=0;k<NBIN;k++){float mf=melf(bw*k); if(mf>L&&mf<R)fb[m][k]=mf<=C?(mf-L)/(C-L):(R-mf)/(R-C);}}
-  int N=wav.size(),T=(N-WINLEN)/SHIFT+1; std::vector<std::vector<float>> feat(T,std::vector<float>(NMEL));
+  int T=funasr_vad_impl::num_frames(wav.size()); if(T<1){T_out=0;return {};}
+  std::vector<std::vector<float>> feat(T,std::vector<float>(NMEL));
   std::vector<float> re(NFFT),im(NFFT),fr(WINLEN); const float fl=1.1920929e-07f;
   for(int t=0;t<T;t++){const float*s=wav.data()+t*SHIFT; double mn=0; for(int i=0;i<WINLEN;i++)mn+=s[i]; mn/=WINLEN;
     for(int i=0;i<WINLEN;i++)fr[i]=s[i]-(float)mn; for(int i=WINLEN-1;i>0;i--)fr[i]-=PREEMPH*fr[i-1]; fr[0]-=PREEMPH*fr[0];
@@ -177,12 +178,13 @@ int main(int argc,char**argv){
     if(!wav_path.empty()){
       std::vector<float> wav; if(!funasr_load_audio_16k_mono(wav_path.c_str(),wav)){fprintf(stderr,"read audio failed\n");return 1;}
       int t=0; fb=compute_fbank(wav,t); T=t;
+      if(T<1)fprintf(stderr,"[sensevoice] audio is shorter than one 25 ms frame\n");
     } else {
       FILE*f=fopen(fbank_path.c_str(),"rb"); if(!f){fprintf(stderr,"open fbank\n");return 1;}
       if(fread(&T,4,1,f)!=1||fread(&Fc,4,1,f)!=1){fclose(f);return 1;}
       fb.resize((size_t)T*Fc); if((int)fread(fb.data(),4,fb.size(),f)!=(int)fb.size()){fclose(f);return 1;} fclose(f);
     }
-    run_seg(fb,T);
+    if(T>0)run_seg(fb,T);
   }
   printf("\n");
   fprintf(stderr,"[sensevoice] done %.2fs\n",(ggml_time_us()-t0)/1e6);
