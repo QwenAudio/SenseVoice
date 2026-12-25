@@ -1,7 +1,7 @@
 import unittest
 from importlib.util import find_spec
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import torch
 
@@ -18,6 +18,33 @@ class PaddedEncoderTest(unittest.TestCase):
             input_size=8, output_size=8, attention_heads=2, num_blocks=1,
             tp_blocks=0, linear_units=16, kernel_size=3,
         ).eval()
+
+    @unittest.skipUnless(torch.cuda.is_available(), "requires CUDA")
+    def test_cuda_sanm_attention_matches_eager(self):
+        from torch.nn.attention import SDPBackend, sdpa_kernel
+
+        from model import MultiHeadedAttentionSANM
+
+        attention = MultiHeadedAttentionSANM(2, 64, 64, 0.1, 3).cuda().eval()
+        features = torch.randn(3, 37, 64, device="cuda")
+        lengths = torch.tensor([37, 23, 0], device="cuda")
+        valid = torch.arange(37, device="cuda")[None, None, :] < lengths[:, None, None]
+        for mask in (None, valid):
+            with self.subTest(padded=mask is not None), patch(
+                "torch.nn.functional.scaled_dot_product_attention",
+                wraps=torch.nn.functional.scaled_dot_product_attention,
+            ) as sdpa:
+                with torch.enable_grad():
+                    expected = attention(features, mask).detach()
+                sdpa.assert_not_called()
+                with torch.inference_mode():
+                    actual = attention(features, mask)
+                    sdpa.assert_called_once()
+                    torch.testing.assert_close(actual, expected, atol=1e-5, rtol=1e-5)
+                    # Fully masked rows must also stay finite on the math backend.
+                    with sdpa_kernel(SDPBackend.MATH):
+                        fallback = attention(features, mask)
+                    torch.testing.assert_close(fallback, expected, atol=1e-5, rtol=1e-5)
 
     @torch.inference_mode()
     def test_valid_frames_match_trimmed_inputs(self):

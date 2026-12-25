@@ -220,6 +220,21 @@ class MultiHeadedAttentionSANM(nn.Module):
         """
         q_h, k_h, v_h, v = self.forward_qkv(x)
         fsmn_memory = self.forward_fsmn(v, mask, mask_shfit_chunk)
+
+        if (
+            q_h.is_cuda
+            and q_h.dtype == torch.float32
+            and not self.training
+            and not torch.is_grad_enabled()
+            and mask_att_chunk_encoder is None
+            and not torch.onnx.is_in_onnx_export()
+        ):
+            # SDPA uses True for valid keys, the inverse of masked_fill.
+            valid = mask.unsqueeze(1).ne(0) if mask is not None else None
+            context = F.scaled_dot_product_attention(q_h, k_h, v_h, attn_mask=valid)
+            context = context.transpose(1, 2).reshape(x.size(0), -1, self.h * self.d_k)
+            return self.linear_out(context) + fsmn_memory
+
         q_h = q_h * self.d_k ** (-0.5)
         scores = torch.matmul(q_h, k_h.transpose(-2, -1))
         att_outs = self.forward_attention(v_h, scores, mask, mask_att_chunk_encoder)
