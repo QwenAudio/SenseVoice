@@ -51,3 +51,9 @@ target_include_directories(server-utils-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
 target_link_libraries(server-utils-test PRIVATE Threads::Threads)
 set_target_properties(server-utils-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
 add_test(NAME server-utils COMMAND server-utils-test)
+
+add_executable(vad-frontend-test tests/vad_frontend_test.cpp)
+target_include_directories(vad-frontend-test PRIVATE ${FUNASR_COMMON})
+target_link_libraries(vad-frontend-test PRIVATE ggml Threads::Threads)
+set_target_properties(vad-frontend-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
+add_test(NAME vad-frontend COMMAND vad-frontend-test)

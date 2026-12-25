@@ -24,6 +24,9 @@
 namespace funasr_vad_impl {
 static const int FS=16000,WINLEN=400,SHIFT=160,NFFT=512,NMEL=80;
 static const float PREEMPH=0.97f,LOWF=20.0f,HIGHF=8000.0f;
+// Number of complete WINLEN windows in n samples. Dividing n-WINLEN directly would round
+// towards zero and give one frame for 241-399 samples, which reads past the end.
+static inline int num_frames(size_t n){return n<(size_t)WINLEN?0:(int)((n-WINLEN)/SHIFT)+1;}
 static inline float melf(float f){return 1127.0f*logf(1.0f+f/700.0f);}
 static void fftc(std::vector<float>&re,std::vector<float>&im,int n){for(int i=1,j=0;i<n;i++){int b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){std::swap(re[i],re[j]);std::swap(im[i],im[j]);}}
   for(int len=2;len<=n;len<<=1){double a=-2.0*M_PI/len;float wr=cosf(a),wi=sinf(a);for(int i=0;i<n;i+=len){float cr=1,ci=0;for(int k=0;k<len/2;k++){float ur=re[i+k],ui=im[i+k];
@@ -34,7 +37,7 @@ static std::vector<std::vector<float>> fbank80(std::vector<float> wav){
   const int NB=NFFT/2+1; float bw=(float)FS/NFFT,ml=melf(LOWF),mh=melf(HIGHF),dm=(mh-ml)/(NMEL+1);
   std::vector<std::vector<float>>fb(NMEL,std::vector<float>(NB,0.0f));
   for(int m=0;m<NMEL;m++){float L=ml+m*dm,C=ml+(m+1)*dm,R=ml+(m+2)*dm;for(int k=0;k<NB;k++){float mf=melf(bw*k);if(mf>L&&mf<R)fb[m][k]=mf<=C?(mf-L)/(C-L):(R-mf)/(R-C);}}
-  int N=wav.size(),T=(N-WINLEN)/SHIFT+1; if(T<1)T=0; std::vector<std::vector<float>>feat(T,std::vector<float>(NMEL));
+  int T=num_frames(wav.size()); std::vector<std::vector<float>>feat(T,std::vector<float>(NMEL));
   std::vector<float>re(NFFT),im(NFFT),fr(WINLEN);const float fl=1.1920929e-07f;
   for(int t=0;t<T;t++){const float*s=wav.data()+t*SHIFT;double mn=0;for(int i=0;i<WINLEN;i++)mn+=s[i];mn/=WINLEN;
     for(int i=0;i<WINLEN;i++)fr[i]=s[i]-(float)mn;for(int i=WINLEN-1;i>0;i--)fr[i]-=PREEMPH*fr[i-1];fr[0]-=PREEMPH*fr[0];
