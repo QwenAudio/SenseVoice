@@ -118,18 +118,20 @@ def iter_overlapping_windows(
 def merge_transcripts(texts, *, min_overlap_chars=4, max_overlap_chars=200):
     """Merge chunks, removing only exact case-insensitive suffix/prefix overlap."""
     merged = ""
+    current = ""
     for text in texts:
-        current = text.strip()
+        # Even an empty or fully overlapping window ends the previous boundary.
+        previous, current = current, text.strip()
         if not current:
             continue
         if not merged:
             merged = current
             continue
 
-        limit = min(len(merged), len(current), max_overlap_chars)
+        limit = min(len(previous), len(current), max_overlap_chars)
         overlap = 0
         for size in range(limit, min_overlap_chars - 1, -1):
-            if merged[-size:].casefold() == current[:size].casefold():
+            if previous[-size:].casefold() == current[:size].casefold():
                 overlap = size
                 break
 
