@@ -93,6 +93,18 @@ class LongAudioNoVadTest(unittest.TestCase):
             "repeat unrelated",
         )
 
+    def test_silent_window_breaks_overlap(self):
+        self.assertEqual(
+            merge_transcripts(["请立即撤离", "  ", "请立即撤离"]),
+            "请立即撤离 请立即撤离",
+        )
+
+    def test_fully_overlapping_window_still_limits_the_next_match(self):
+        self.assertEqual(
+            merge_transcripts(["alpha bravo", "bravo", "alpha bravo"]),
+            "alpha bravo alpha bravo",
+        )
+
     def test_atomic_outputs_keep_raw_chunks_when_merged_text_deduplicates(self):
         chunks = [
             {"index": 0, "start_ms": 0, "end_ms": 6000, "raw_text": "alpha beta"},
