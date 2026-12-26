@@ -6,6 +6,7 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' https://*.hf.co; media-src 'self' blob: https://*.hf.co; worker-src 'self' blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
   <meta name="description" content="Transcribe audio and video, correct captions and save SRT or WebVTT in your browser with SenseVoiceSmall. Mandarin, Cantonese, English, Japanese and Korean. Audio stays on your device.">
+  <link rel="icon" href="data:,">
   <title>SenseVoice · Local transcription and subtitles</title>
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.mjs"></script>
@@ -27,14 +28,15 @@
 <main>
   <div class="intro">
     <div class="kicker"><span></span><span data-zh="在你的设备上运行">ON YOUR DEVICE</span></div>
-    <h1 data-zh="为录音和视频生成字幕">Caption audio and video.</h1>
-    <p data-zh="用浏览器转写普通话、粤语、英语、日语和韩语。文件留在本机。">Transcribe Mandarin, Cantonese, English, Japanese or Korean in your browser. Your files stay on this device.</p>
+    <h1 id="headline" data-zh="为录音和视频生成字幕">Caption audio and video.</h1>
+    <p id="subtitle" data-zh="用浏览器转写普通话、粤语、英语、日语和韩语。文件留在本机。">Transcribe Mandarin, Cantonese, English, Japanese or Korean in your browser. Your files stay on this device.</p>
+    <button id="preview" data-zh="看 9 秒字幕样片 · 免下载模型">Preview a 9-second video · No model download</button>
   </div>
   <noscript>Enable JavaScript to run the speech model on your device.</noscript>
   <section class="card" id="drop">
     <div class="row">
       <h2 data-zh="媒体文件">Media</h2>
-      <button id="sample" hidden data-zh="恢复示例">Use sample</button>
+      <button id="sample" hidden data-zh="录音示例">Audio sample</button>
       <button id="choose" class="outline" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14h16V8H11L8 5ZM4 10h16"/></svg>
         <span data-zh="选择文件">Choose file</span>
@@ -57,26 +59,33 @@
         </div>
       </div>
     </div>
-    <p class="tip" data-zh="可拖入 WAV、MP3、M4A、MP4 或 WebM，最长 5 分钟、最大 32 MB。能否读取取决于浏览器支持的编码。">Drop a WAV, MP3, M4A, MP4 or WebM here. Up to 5 min and 32 MB. Codec support varies by browser.</p>
-    <div class="actions">
-      <label><span data-zh="语种">Language</span>
-        <select id="language">
-          <option value="0" data-zh="自动识别">Auto-detect</option>
-          <option value="3" data-zh="普通话">Mandarin</option>
-          <option value="7" data-zh="粤语">Cantonese</option>
-          <option value="4" data-zh="英语">English</option>
-          <option value="11" data-zh="日语">Japanese</option>
-          <option value="12" data-zh="韩语">Korean</option>
-        </select>
-      </label>
-      <button id="run" class="primary" disabled>
-        <span id="run-label" data-zh="转写示例">Transcribe sample</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
-      </button>
+    <p id="video-info" class="tip" hidden>
+      <a id="download-example" download data-zh="下载样片">Download video</a>
+      <a href="https://github.com/modelscope/FunClip/blob/main/docs/chapters/README.md#cut-by-srt" target="_blank" rel="noopener" data-zh="用 FunClip 按字幕剪片 ↗">Cut by caption with FunClip ↗</a>
+      <a href="https://github.com/modelscope/FunClip/blob/main/docs/chapters/README.md#sample-credits--样片来源" target="_blank" rel="noopener" data-zh="来源与许可 · CC BY 4.0">Credits · CC BY 4.0</a>
+    </p>
+    <p id="formats" class="tip" data-zh="可拖入 WAV、MP3、M4A、MP4 或 WebM，最长 5 分钟、最大 32 MB。能否读取取决于浏览器支持的编码。">Drop a WAV, MP3, M4A, MP4 or WebM here. Up to 5 min and 32 MB. Codec support varies by browser.</p>
+    <div id="inference">
+      <div class="actions">
+        <label><span data-zh="语种">Language</span>
+          <select id="language">
+            <option value="0" data-zh="自动识别">Auto-detect</option>
+            <option value="3" data-zh="普通话">Mandarin</option>
+            <option value="7" data-zh="粤语">Cantonese</option>
+            <option value="4" data-zh="英语">English</option>
+            <option value="11" data-zh="日语">Japanese</option>
+            <option value="12" data-zh="韩语">Korean</option>
+          </select>
+        </label>
+        <button id="run" class="primary" disabled>
+          <span id="run-label" data-zh="转写示例">Transcribe sample</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+        </button>
+      </div>
+      <progress id="progress" max="100" hidden></progress>
+      <p id="status" aria-live="polite" role="status"></p>
+      <p class="tip" id="notice" data-zh="首次转写需下载约 256 MB 的模型和运行库，建议用电脑和 Wi-Fi。浏览器允许时会缓存模型。">First run downloads about 256 MB for the model and runtime. Use a desktop browser on Wi-Fi. The model is cached when possible.</p>
     </div>
-    <progress id="progress" max="100" hidden></progress>
-    <p id="status" aria-live="polite" role="status"></p>
-    <p class="tip" id="notice" data-zh="首次转写需下载约 256 MB 的模型和运行库，建议用电脑和 Wi-Fi。浏览器允许时会缓存模型。">First run downloads about 256 MB for the model and runtime. Use a desktop browser on Wi-Fi. The model is cached when possible.</p>
   </section>
   <section class="card result" id="result" hidden>
     <div class="row">
