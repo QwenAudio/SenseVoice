@@ -1,8 +1,12 @@
 import { MAX_SECONDS, RATE } from './audio.mjs';
-import { toSrt } from './decode.mjs';
+import { applyEdits, toSrt, toVtt, vttText } from './decode.mjs';
 
 const $ = id => document.getElementById(id);
 const audio = $('audio');
+const video = $('video');
+let player = audio;
+let captions;
+let draft = null;
 const canvas = $('wave');
 const en = new Map([...document.querySelectorAll('[data-zh]')].map(el => [el, el.textContent]));
 const playIcon = 'M7 4v16l13-8Z';
@@ -11,6 +15,7 @@ let isZh = new URLSearchParams(location.search).get('lang') === 'zh';
 const t = (english, chinese) => isZh ? chinese : english;
 const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 let source = null;
+let sample;
 let buffer = null;
 let worker, parts, busy = false, revision = 0;
 let selectedName = '';
@@ -18,6 +23,7 @@ let status = '';
 let percent = 0, ready = false;
 
 function draw() {
+  if (player === video) return;
   const ratio = Math.min(devicePixelRatio, 3);
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
@@ -27,7 +33,7 @@ function draw() {
   if (!buffer) return;
   const g = canvas.getContext('2d');
   g.scale(ratio, ratio);
-  const pos = audio.currentTime / (audio.duration || 1);
+  const pos = player.currentTime / (player.duration || 1);
   const bars = Math.max(1, Math.floor(width / 4));
   const samples = buffer.length / bars;
   const peaks = new Float32Array(bars);
@@ -46,10 +52,10 @@ function draw() {
 }
 
 function playState() {
-  $('symbol').setAttribute('d', audio.paused ? playIcon : pauseIcon);
-  $('play').ariaLabel = audio.paused ? t('Play', '播放') : t('Pause', '暂停');
-  $('duration').textContent = clock(audio.currentTime) + ' / ' + clock(buffer ? buffer.length / RATE : 0);
-  $('seek').value = 1000 * audio.currentTime / (audio.duration || 1);
+  $('symbol').setAttribute('d', player.paused ? playIcon : pauseIcon);
+  $('play').ariaLabel = player.paused ? t('Play', '播放') : t('Pause', '暂停');
+  $('duration').textContent = clock(player.currentTime) + ' / ' + clock(buffer ? buffer.length / RATE : 0);
+  $('seek').value = 1000 * player.currentTime / (player.duration || 1);
   draw();
 }
 
@@ -59,7 +65,8 @@ function update(next = status, value = 0) {
   const messages = {
     read: t('Reading audio…', '正在读取录音…'),
     invalid: t('Cannot decode this recording. Try a WAV or MP3 file.', '无法解码，请试用 WAV 或 MP3 文件。'),
-    limit: t('Choose a clip between 0.25 seconds and 5 minutes, up to 32 MB.', '请选择 0.25 秒至 5 分钟、最大 32 MB 的录音。'),
+    video: t('Cannot read the audio track. Try a video with sound in another browser, or choose a WAV or MP3.', '无法读取音轨，请确认视频有声音，换浏览器重试，或选择 WAV、MP3 文件。'),
+    limit: t('Choose a clip between 0.25 seconds and 5 minutes, up to 32 MB.', '请选择 0.25 秒至 5 分钟、最大 32 MB 的文件。'),
     download: t('Downloading the model…', '正在下载模型…'),
     load: t('Loading the model from this browser…', '正在读取浏览器缓存的模型…'),
     starting: t('Starting the local model…', '正在启动本地模型…'),
@@ -73,19 +80,19 @@ function update(next = status, value = 0) {
   };
   const measured = status === 'download' || status === 'load' || (status === 'run' && percent > 0);
   $('status').textContent = (messages[status] || '') + (measured ? ' ' + percent + '%' : '');
-  $('status').classList.toggle('error', ['invalid','limit','insecure','engine','inference','playing'].includes(status));
+  $('status').classList.toggle('error', ['invalid','video','limit','insecure','engine','inference','playing'].includes(status));
   $('progress').hidden = !busy;
   if (measured) $('progress').value = percent;
   else $('progress').removeAttribute('value');
-  $('run').disabled = !buffer;
-  $('choose').disabled = busy;
-  $('sample').disabled = busy;
-  $('sample').hidden = !source;
+  $('run').disabled = !buffer || !!draft;
+  $('choose').disabled = busy || !!draft;
+  $('sample').disabled = busy || !!draft;
+  $('sample').hidden = !selectedName;
   $('locale').textContent = t('中文', 'English');
   $('locale').lang = t('zh', 'en');
   $('language').disabled = busy;
   $('name').textContent = selectedName || t('Mandarin sample', '普通话示例');
-  $('run-label').textContent = busy ? t('Stop', '停止') : source ? t('Transcribe', '转写录音') : t('Transcribe sample', '转写示例');
+  $('run-label').textContent = busy ? t('Stop', '停止') : selectedName ? t('Transcribe', '开始转写') : t('Transcribe sample', '转写示例');
   $('play').disabled = $('seek').disabled = !buffer;
   $('notice').hidden = ready;
   playState();
@@ -101,23 +108,52 @@ function translate() {
   if (parts) showResult(false);
 }
 
+function syncCaptions(times) {
+  const disabled = captions?.mode === 'disabled';
+  if (captions) {
+    if (disabled) captions.mode = 'hidden';
+    for (const cue of Array.from(captions.cues)) captions.removeCue(cue);
+    if (disabled) captions.mode = 'disabled';
+  }
+  if (player !== video || !times.length || !window.VTTCue) return;
+  if (!captions) {
+    captions = video.addTextTrack('captions', 'SenseVoice');
+    captions.mode = 'showing';
+  }
+  for (const cue of times) {
+    captions.addCue(new VTTCue(cue.start, cue.end, vttText(cue.text)));
+  }
+}
+
 async function select(file) {
-  if (busy) return;
+  if (busy || draft) return;
   const mine = ++revision;
-  audio.pause();
-  audio.removeAttribute('src');
-  audio.load();
+  player.pause();
+  syncCaptions([]);
+  video.hidden = true;
+  $('transport').hidden = false;
+  player.removeAttribute('src');
+  player.load();
   if (source) URL.revokeObjectURL(source);
-  source = file ? URL.createObjectURL(file) : null;
+  source = null;
   selectedName = file?.name || '';
+  const isVideo = file && (file.type.startsWith('video/') ||
+    (!file.type && /\.(mp4|webm|mov)$/i.test(file.name)));
+  player = isVideo ? video : audio;
   parts = buffer = null;
   $('result').hidden = true;
   $('lines').replaceChildren();
   update('read');
   if (file && (!file.size || file.size > 32_000_000)) return update('limit');
   try {
-    const uri = source || './assets/sample.wav';
-    const bytes = file ? await file.arrayBuffer() : await (await fetch(uri)).arrayBuffer();
+    if (!file && !sample) {
+      const response = await fetch('./assets/sample.wav');
+      if (!response.ok) throw new Error('Sample unavailable');
+      sample = await response.blob();
+    }
+    // decodeAudioData consumes its input, so keep the sample Blob for offline replay.
+    const blob = file || sample;
+    const bytes = await blob.arrayBuffer();
     if (mine !== revision) return;
     const decoded = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(bytes);
     if (mine !== revision) return;
@@ -128,10 +164,13 @@ async function select(file) {
       for (let i = 0; i < mono.length; i++) mono[i] += samples[i] / decoded.numberOfChannels;
     }
     buffer = mono;
-    audio.src = uri;
+    source = URL.createObjectURL(blob);
+    player.src = source;
+    video.hidden = !isVideo;
+    $('transport').hidden = !!isVideo;
     update('');
   } catch {
-    if (mine === revision) update('invalid');
+    if (mine === revision) update(isVideo ? 'video' : 'invalid');
   }
 }
 
@@ -158,18 +197,34 @@ function showResult(scroll) {
     }
   }
   const times = cues();
-  $('srt').disabled = !times.length;
+  syncCaptions(times);
+  for (const id of ['edit', 'copy', 'txt', 'srt', 'vtt']) $(id).hidden = !!draft;
+  for (const id of ['apply', 'cancel', 'editing']) $(id).hidden = !draft;
+  $('srt').disabled = $('vtt').disabled = $('edit').disabled = !times.length;
+  $('apply').disabled = !!draft?.some(line => !line.trim());
   if (!times.length) $('lines').textContent = text();
-  for (const cue of times) {
+  for (const [index, cue] of times.entries()) {
     const row = document.createElement('div');
     const link = document.createElement('button');
     row.className = 'cue';
     link.textContent = clock(cue.start);
     link.ariaLabel = t('Play from ', '从此处播放 ') + link.textContent;
-    link.onclick = () => { audio.currentTime = cue.start; play(); };
-    const words = document.createElement('span');
+    link.onclick = () => { player.currentTime = cue.start; play(); };
+    const words = document.createElement(draft ? 'textarea' : 'span');
     words.dir = 'auto';
-    words.textContent = cue.text;
+    if (draft) {
+      words.rows = 2;
+      words.value = draft[index];
+      words.ariaLabel = t('Caption ', '字幕 ') + (index + 1);
+      words.oninput = () => {
+        draft[index] = words.value;
+        words.setAttribute('aria-invalid', String(!words.value.trim()));
+        $('apply').disabled = draft.some(line => !line.trim());
+      };
+      words.setAttribute('aria-invalid', String(!words.value.trim()));
+    } else {
+      words.textContent = cue.text;
+    }
     row.append(link, words);
     $('lines').append(row);
   }
@@ -191,7 +246,8 @@ function transcribe() {
   if (!buffer) return;
   if (!globalThis.crypto?.subtle) return update('insecure');
   busy = true;
-  audio.pause();
+  player.pause();
+  syncCaptions([]);
   parts = null;
   $('result').hidden = true;
   update(ready ? 'run' : 'download');
@@ -214,8 +270,9 @@ function transcribe() {
 }
 
 function save(kind) {
-  const srt = kind === 'srt';
-  const blob = new Blob([srt ? toSrt(cues()) : text() + '\n'], { type: 'text/plain;charset=utf-8' });
+  const value = kind === 'vtt' ? toVtt(cues()) : kind === 'srt' ? toSrt(cues()) : text() + '\n';
+  const type = kind === 'vtt' ? 'text/vtt' : 'text/plain';
+  const blob = new Blob([value], { type: type + ';charset=utf-8' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
   link.download = (selectedName.replace(/\.[^.]+$/, '') || 'sensevoice') + '.' + kind;
@@ -223,11 +280,40 @@ function save(kind) {
   setTimeout(() => URL.revokeObjectURL(link.href), 15000);
 }
 
-function play() { audio.play().catch(() => { if (!busy) update('playing'); }); }
+function play() {
+  const mine = revision;
+  player.play().catch(error => {
+    if (error.name !== 'AbortError' && mine === revision && !busy) update('playing');
+  });
+}
+
+// Audio-only WebM files can arrive with a video MIME type.
+video.addEventListener('loadedmetadata', () => {
+  if (player !== video || video.videoWidth || video.videoHeight || !source || video.currentSrc !== source) return;
+  video.removeAttribute('src');
+  video.load();
+  player = audio;
+  player.src = source;
+  video.hidden = true;
+  $('transport').hidden = false;
+  playState();
+});
 $('locale').onclick = () => { isZh = !isZh; translate(); };
 $('run').onclick = transcribe;
-$('txt').onclick = () => save('txt');
-$('srt').onclick = () => save('srt');
+for (const kind of ['txt', 'srt', 'vtt']) $(kind).onclick = () => save(kind);
+$('edit').onclick = () => {
+  draft = cues().map(cue => cue.text);
+  update();
+  showResult(false);
+  $('lines').querySelector('textarea')?.focus();
+};
+$('cancel').onclick = $('apply').onclick = event => {
+  if (event.currentTarget.id === 'apply') parts = applyEdits(parts, draft);
+  draft = null;
+  update();
+  showResult(false);
+  $('edit').focus();
+};
 $('copy').onclick = async () => {
   try {
     await navigator.clipboard.writeText(text());
@@ -236,11 +322,14 @@ $('copy').onclick = async () => {
     $('copied').textContent = t('Copy unavailable. Select the text or save TXT.', '请选中文字复制，或下载 TXT。');
   }
 };
-$('play').onclick = () => audio.paused ? play() : audio.pause();
+$('play').onclick = () => player.paused ? play() : player.pause();
 $('seek').oninput = e => {
-  if (Number.isFinite(audio.duration)) audio.currentTime = e.target.value * audio.duration / 1000;
+  if (Number.isFinite(player.duration)) player.currentTime = e.target.value * player.duration / 1000;
 };
-for (const event of ['timeupdate', 'play', 'pause', 'loadedmetadata']) audio.addEventListener(event, playState);
+for (const event of ['timeupdate', 'play', 'pause', 'loadedmetadata']) {
+  audio.addEventListener(event, playState);
+  video.addEventListener(event, playState);
+}
 new ResizeObserver(draw).observe(canvas);
 $('choose').onclick = () => $('file').click();
 $('file').onchange = e => {
@@ -250,7 +339,7 @@ $('file').onchange = e => {
 };
 $('sample').onclick = () => select(null);
 for (const event of ['dragover','drop']) window.addEventListener(event, e => e.preventDefault());
-$('drop').ondragover = () => { if (!busy) $('drop').classList.add('hover'); };
+$('drop').ondragover = () => { if (!busy && !draft) $('drop').classList.add('hover'); };
 $('drop').ondragleave = () => $('drop').classList.remove('hover');
 $('drop').ondrop = e => {
   $('drop').classList.remove('hover');

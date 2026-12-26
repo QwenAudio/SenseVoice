@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' https://*.hf.co; media-src 'self' blob: https://*.hf.co; worker-src 'self' blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
-  <meta name="description" content="Make transcripts and SRT subtitles in your browser with SenseVoiceSmall. Mandarin, Cantonese, English, Japanese and Korean. Audio stays on your device.">
+  <meta name="description" content="Transcribe audio and video, correct captions and save SRT or WebVTT in your browser with SenseVoiceSmall. Mandarin, Cantonese, English, Japanese and Korean. Audio stays on your device.">
   <title>SenseVoice · Local transcription and subtitles</title>
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.mjs"></script>
@@ -27,26 +27,27 @@
 <main>
   <div class="intro">
     <div class="kicker"><span></span><span data-zh="在你的设备上运行">ON YOUR DEVICE</span></div>
-    <h1 data-zh="把录音变成文字和字幕">From audio to subtitles.</h1>
-    <p data-zh="用浏览器转写普通话、粤语、英语、日语和韩语。录音不会上传。">Transcribe Mandarin, Cantonese, English, Japanese or Korean in your browser. Your audio stays on this device.</p>
+    <h1 data-zh="为录音和视频生成字幕">Caption audio and video.</h1>
+    <p data-zh="用浏览器转写普通话、粤语、英语、日语和韩语。文件留在本机。">Transcribe Mandarin, Cantonese, English, Japanese or Korean in your browser. Your files stay on this device.</p>
   </div>
   <noscript>Enable JavaScript to run the speech model on your device.</noscript>
   <section class="card" id="drop">
     <div class="row">
-      <h2 data-zh="录音">Audio</h2>
+      <h2 data-zh="媒体文件">Media</h2>
       <button id="sample" hidden data-zh="恢复示例">Use sample</button>
       <button id="choose" class="outline" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14h16V8H11L8 5ZM4 10h16"/></svg>
-        <span data-zh="选择录音">Choose audio</span>
+        <span data-zh="选择文件">Choose file</span>
       </button>
-      <input id="file" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm,.flac" hidden>
+      <input id="file" type="file" accept="audio/*,video/mp4,video/webm,.wav,.mp3,.m4a,.ogg,.webm,.flac,.mp4,.mov" hidden>
     </div>
     <div class="player">
       <audio id="audio" preload="metadata"></audio>
       <div class="track">
         <span id="name" dir="auto">Mandarin sample</span><span id="duration">0:00</span>
       </div>
-      <div class="transport">
+      <video id="video" controls playsinline preload="metadata" hidden></video>
+      <div class="transport" id="transport">
         <button id="play" type="button" aria-label="Play" disabled>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path id="symbol" d="M7 4v16l13-8Z"/></svg>
         </button>
@@ -56,7 +57,7 @@
         </div>
       </div>
     </div>
-    <p class="tip" data-zh="也可以把录音拖到这里。支持 WAV、MP3 等浏览器可播放的格式，最长 5 分钟，最大 32 MB。">Or drop a file here. WAV, MP3 and other browser-supported audio up to 5 min and 32 MB.</p>
+    <p class="tip" data-zh="可拖入 WAV、MP3、M4A、MP4 或 WebM，最长 5 分钟、最大 32 MB。能否读取取决于浏览器支持的编码。">Drop a WAV, MP3, M4A, MP4 or WebM here. Up to 5 min and 32 MB. Codec support varies by browser.</p>
     <div class="actions">
       <label><span data-zh="语种">Language</span>
         <select id="language">
@@ -80,10 +81,15 @@
   <section class="card result" id="result" hidden>
     <div class="row">
       <h2 data-zh="转写结果" tabindex="-1" id="title">Transcript</h2>
+      <button id="edit" data-zh="修改文字">Edit text</button>
+      <button id="cancel" hidden data-zh="取消">Cancel</button>
+      <button id="apply" hidden class="outline" data-zh="应用修改">Apply edits</button>
       <button id="copy" data-zh="复制">Copy</button>
       <button id="txt" class="outline" data-zh="下载 TXT">Save TXT</button>
       <button id="srt" class="outline" data-zh="下载 SRT">Save SRT</button>
+      <button id="vtt" class="outline" data-zh="下载 VTT">Save VTT</button>
     </div>
+    <p class="tip" id="editing" data-zh="每行保留原时间，文字不能为空。请先应用修改，再下载字幕。" hidden>Keep each line nonempty. Apply your edits before downloading. Timing stays unchanged.</p>
     <div id="tags"></div>
     <div id="lines"></div>
     <p id="copied" role="status"></p>

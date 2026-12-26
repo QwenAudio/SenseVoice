@@ -106,3 +106,33 @@ export function toSrt(cues) {
   ).join('\n');
 }
 
+// The decoder trims the first space of a cue. Recover the original separators
+// from the transcript, since a pause isn't always a word boundary.
+export function applyEdits(parts, lines) {
+  let i = 0;
+  return parts.map(part => {
+    let cursor = 0;
+    let text = '';
+    const cues = part.cues.map(cue => {
+      const replacement = lines[i++]?.replace(/[\r\n]+/g, ' ').trim();
+      if (!replacement) throw new RangeError('Missing caption text');
+      const start = part.text.indexOf(cue.text, cursor);
+      if (start < 0) throw new RangeError('Caption outside transcript');
+      text += part.text.slice(cursor, start) + replacement;
+      cursor = start + cue.text.length;
+      return { ...cue, text: replacement };
+    });
+    return { ...part, text: text + part.text.slice(cursor), cues };
+  });
+}
+
+export function vttText(text) {
+  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+export function toVtt(cues) {
+  const stamp = time => clock(time).replace(',', '.');
+  return 'WEBVTT\n\n' + cues.map(({ start, end, text }) =>
+    [stamp(start) + ' --> ' + stamp(end), vttText(text), ''].join('\n')
+  ).join('\n');
+}
