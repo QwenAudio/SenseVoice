@@ -24,8 +24,7 @@ def ctc_forced_align(
         ignore_id (int, optional): The index of ignore symbol in CTC emission. (Default: -1)
     """
     device = log_probs.device
-    targets = targets.to(device=device).clone()
-    targets[targets == ignore_id] = blank
+    targets = targets.to(device=device)
 
     batch_size, input_time_size, _ = log_probs.size()
     if batch_size == 0 or input_time_size == 0:
@@ -35,6 +34,10 @@ def ctc_forced_align(
     # Keep lengths on the emission device for masking, gathering, and backtracking.
     mask_lengths = input_lengths.to(device=device, dtype=torch.long).reshape(-1)
     target_lengths = target_lengths.to(device=device, dtype=torch.long).reshape(-1).expand(batch_size)
+
+    # The dense emission lookup also visits padded columns, even for an empty target.
+    padding = torch.arange(targets.size(1), device=device) >= target_lengths[:, None]
+    targets = targets.masked_fill(padding | (targets == ignore_id), blank)
 
     _t_a_r_g_e_t_s_ = torch.cat(
         (

@@ -98,6 +98,21 @@ class CtcAlignmentTests(unittest.TestCase):
         self.assertEqual(aligned.cpu()[0].tolist(), expected[0].tolist())
         self.assertEqual(aligned.cpu()[1, :5].tolist(), expected[1, :5].tolist())
 
+    def test_padding_outside_target_lengths_is_not_a_label(self):
+        emissions = torch.tensor(_FRAMES).expand(3, -1, -1)
+        targets = torch.tensor([[1, 2], [2, -100], [99, 99]], dtype=torch.int32)
+        original = targets.clone()
+        lengths = torch.tensor([2, 1, 0])
+        actual = ctc_forced_align(emissions, targets, torch.tensor([5, 5, 5]), lengths, blank=4)
+
+        for i, length in enumerate(lengths.tolist()):
+            expected = ctc_forced_align(
+                emissions[i:i + 1], targets[i:i + 1, :length], torch.tensor([5]), lengths[i:i + 1], blank=4
+            )
+            self.assertTrue(torch.equal(actual[i], expected[0]))
+        self.assertEqual(actual.dtype, targets.dtype)
+        self.assertTrue(torch.equal(targets, original))
+
     def test_empty_targets_align_to_blanks(self):
         emissions = torch.tensor(_FRAMES).unsqueeze(0)
         targets = torch.empty((1, 0), dtype=torch.long)
