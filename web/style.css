@@ -98,3 +98,24 @@ footer span{margin-right:auto}
   .result .row{justify-content:flex-start}
   .result .row button{flex:1;white-space:nowrap}
 }
+
+#preview{margin-top:14px;background:#e3f2dc;color:#135342}
+#preview:hover{background:#d3ebc8}
+#video-info{display:flex;align-items:center;flex-wrap:wrap;gap:6px 15px}
+#video-info a{color:#126550;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.preview #inference{margin:0 4px}
+.preview .actions{margin-top:18px}
+.preview .player{padding:12px 14px}
+.preview #tags:empty{display:none}
+.preview .result h2{width:100%;margin-bottom:6px}
+@media(min-width:960px){
+  .preview main,.preview footer{width:min(1006px,100% - 48px)}
+  .preview main{display:grid;grid-template-columns:1fr 1fr;column-gap:16px}
+  .preview .intro,.preview #inference,.preview aside{grid-column:1/-1}
+  .preview .intro{margin:16px 0 24px}
+  .preview .intro p{max-width:none}
+  .preview .card{padding:20px;min-width:0}
+  .preview .result{margin-top:0}
+  .preview .result button{padding:0 9px}
+  .preview #lines{max-height:none}
+}

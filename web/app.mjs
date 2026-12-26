@@ -1,4 +1,5 @@
 import { MAX_SECONDS, RATE } from './audio.mjs';
+import { loadPreview } from './example.mjs';
 import { applyEdits, toSrt, toVtt, vttText } from './decode.mjs';
 
 const $ = id => document.getElementById(id);
@@ -16,6 +17,7 @@ const t = (english, chinese) => isZh ? chinese : english;
 const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 let source = null;
 let sample;
+let saved = false;
 let buffer = null;
 let worker, parts, busy = false, revision = 0;
 let selectedName = '';
@@ -59,10 +61,24 @@ function playState() {
   draw();
 }
 
+function setPreview(active) {
+  if (active === saved) return;
+  saved = active;
+  document.body.classList.toggle('preview', active);
+  // Keep the optional inference controls after the saved captions in tab order.
+  if (active) $('result').after($('inference'));
+  else $('drop').append($('inference'));
+  for (const id of ['headline', 'subtitle']) {
+    const element = $(id);
+    element.textContent = t(en.get(element), element.dataset.zh);
+  }
+}
+
 function update(next = status, value = 0) {
   status = next;
   percent = value;
   const messages = {
+    preview: t('Cannot open the video preview. Try the audio sample or choose your own clip.', '无法打开视频样片。请试用录音示例或选择自己的文件。'),
     read: t('Reading audio…', '正在读取录音…'),
     invalid: t('Cannot decode this recording. Try a WAV or MP3 file.', '无法解码，请试用 WAV 或 MP3 文件。'),
     video: t('Cannot read the audio track. Try a video with sound in another browser, or choose a WAV or MP3.', '无法读取音轨，请确认视频有声音，换浏览器重试，或选择 WAV、MP3 文件。'),
@@ -80,7 +96,7 @@ function update(next = status, value = 0) {
   };
   const measured = status === 'download' || status === 'load' || (status === 'run' && percent > 0);
   $('status').textContent = (messages[status] || '') + (measured ? ' ' + percent + '%' : '');
-  $('status').classList.toggle('error', ['invalid','video','limit','insecure','engine','inference','playing'].includes(status));
+  $('status').classList.toggle('error', ['invalid','video','preview','limit','insecure','engine','inference','playing'].includes(status));
   $('progress').hidden = !busy;
   if (measured) $('progress').value = percent;
   else $('progress').removeAttribute('value');
@@ -88,11 +104,22 @@ function update(next = status, value = 0) {
   $('choose').disabled = busy || !!draft;
   $('sample').disabled = busy || !!draft;
   $('sample').hidden = !selectedName;
+  $('preview').disabled = busy || !!draft;
+  $('preview').hidden = saved;
+  $('video-info').hidden = !saved;
+  $('formats').hidden = saved;
+  if (saved) {
+    $('headline').textContent = t('Edit video captions.', '校对视频字幕');
+    $('subtitle').textContent = t('Play the clip, correct a line and save the subtitles. This preview uses saved results and skips the model download.', '播放样片、修改文字、导出字幕。预览使用已保存的识别结果，无需下载模型。');
+  }
+  $('title').textContent = saved ? t('Saved captions', '预存字幕') : t('Transcript', '转写结果');
   $('locale').textContent = t('中文', 'English');
   $('locale').lang = t('zh', 'en');
   $('language').disabled = busy;
   $('name').textContent = selectedName || t('Mandarin sample', '普通话示例');
-  $('run-label').textContent = busy ? t('Stop', '停止') : selectedName ? t('Transcribe', '开始转写') : t('Transcribe sample', '转写示例');
+  $('run-label').textContent = busy ? t('Stop', '停止')
+    : saved ? t('Run model on video', '用模型重新转写')
+    : selectedName ? t('Transcribe', '开始转写') : t('Transcribe sample', '转写示例');
   $('play').disabled = $('seek').disabled = !buffer;
   $('notice').hidden = ready;
   playState();
@@ -125,7 +152,12 @@ function syncCaptions(times) {
   }
 }
 
-async function select(file) {
+async function decode(blob) {
+  const bytes = await blob.arrayBuffer();
+  return new OfflineAudioContext(1, 1, RATE).decodeAudioData(bytes);
+}
+
+async function select(file, preview = false) {
   if (busy || draft) return;
   const mine = ++revision;
   player.pause();
@@ -136,8 +168,10 @@ async function select(file) {
   player.load();
   if (source) URL.revokeObjectURL(source);
   source = null;
-  selectedName = file?.name || '';
-  const isVideo = file && (file.type.startsWith('video/') ||
+  setPreview(false);
+  $('download-example').removeAttribute('href');
+  selectedName = preview ? 'FunClip' : file?.name || '';
+  const isVideo = preview || file && (file.type.startsWith('video/') ||
     (!file.type && /\.(mp4|webm|mov)$/i.test(file.name)));
   player = isVideo ? video : audio;
   parts = buffer = null;
@@ -146,16 +180,16 @@ async function select(file) {
   update('read');
   if (file && (!file.size || file.size > 32_000_000)) return update('limit');
   try {
-    if (!file && !sample) {
+    if (!file && !sample && !preview) {
       const response = await fetch('./assets/sample.wav');
       if (!response.ok) throw new Error('Sample unavailable');
       sample = await response.blob();
     }
     // decodeAudioData consumes its input, so keep the sample Blob for offline replay.
-    const blob = file || sample;
-    const bytes = await blob.arrayBuffer();
+    const example = preview ? await loadPreview(video, decode) : null;
     if (mine !== revision) return;
-    const decoded = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(bytes);
+    const blob = example?.blob || file || sample;
+    const decoded = example?.decoded || await decode(blob);
     if (mine !== revision) return;
     if (decoded.duration < 0.25 || decoded.duration > MAX_SECONDS) return update('limit');
     const mono = new Float32Array(decoded.length);
@@ -168,9 +202,17 @@ async function select(file) {
     player.src = source;
     video.hidden = !isVideo;
     $('transport').hidden = !!isVideo;
+    if (example) {
+      setPreview(true);
+      selectedName = example.name;
+      $('download-example').href = source;
+      $('download-example').download = selectedName;
+      parts = example.parts;
+      showResult(false);
+    }
     update('');
   } catch {
-    if (mine === revision) update(isVideo ? 'video' : 'invalid');
+    if (mine === revision) update(preview ? 'preview' : isVideo ? 'video' : 'invalid');
   }
 }
 
@@ -246,6 +288,7 @@ function transcribe() {
   if (!buffer) return;
   if (!globalThis.crypto?.subtle) return update('insecure');
   busy = true;
+  setPreview(false);
   player.pause();
   syncCaptions([]);
   parts = null;
@@ -338,6 +381,7 @@ $('file').onchange = e => {
   e.target.value = '';
 };
 $('sample').onclick = () => select(null);
+$('preview').onclick = () => select(null, true);
 for (const event of ['dragover','drop']) window.addEventListener(event, e => e.preventDefault());
 $('drop').ondragover = () => { if (!busy && !draft) $('drop').classList.add('hover'); };
 $('drop').ondragleave = () => $('drop').classList.remove('hover');
@@ -347,4 +391,4 @@ $('drop').ondrop = e => {
   if (file) select(file);
 };
 translate();
-select(null);
+select(null, new URLSearchParams(location.search).get('demo') === 'video');
