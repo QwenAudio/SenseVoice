@@ -4,7 +4,7 @@
 
 SenseVoice 是具有音频理解能力的音频基础模型，包括语音识别（ASR）、语种识别（LID）、语音情感识别（SER）和声学事件分类（AEC）或声学事件检测（AED）。本项目提供 SenseVoice 模型的介绍以及在多个任务测试集上的 benchmark，以及体验模型所需的环境安装的与推理方式。
 
-**[在浏览器中转写录音，导出 TXT 和 SRT 字幕](https://huggingface.co/spaces/FunAudioLLM/SenseVoice-Web?lang=zh)** · 直接试用示例，或选择最长 5 分钟、最大 32 MB 的录音。录音留在本机，首次转写需下载约 256 MB。[自行部署](./web/README.md)。
+**[在浏览器里给录音和视频加字幕](https://funaudiollm-sensevoice-web.static.hf.space/?lang=zh)** · 试用示例或拖入最长 5 分钟、最大 32 MB 的文件，校对后下载 TXT、SRT 或 WebVTT。文件留在本机，首次转写需下载约 256 MB。[支持格式和自行部署](./web/README.md)。
 
 **[同一句话，两种语气](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=emotion)** · 听听两段英文录音，哪一段听起来更开心？点击 **Compare both on CPU**，并排查看转写和模型预测的情感标签。无需安装或上传录音。
 

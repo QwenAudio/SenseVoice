@@ -1,8 +1,13 @@
 # SenseVoice in the browser
 
-[Open SenseVoice Web](https://huggingface.co/spaces/FunAudioLLM/SenseVoice-Web) and select **Transcribe sample**. The transcript should read “我想问我在滨海新区有房。” Click a time to play that part again. Select **Save TXT** for plain text or **Save SRT** for an editable subtitle track.
+[Open SenseVoice Web](https://funaudiollm-sensevoice-web.static.hf.space/) · [中文版](https://funaudiollm-sensevoice-web.static.hf.space/?lang=zh) · [Space](https://huggingface.co/spaces/FunAudioLLM/SenseVoice-Web)
 
-To try your own recording, choose a file or drop it on the page. Use a WAV or MP3 from 0.25 seconds to 5 minutes, up to 32 MB. Other formats depend on your browser. The model recognizes Mandarin, Cantonese, English, Japanese and Korean. If auto-detection struggles with a short clip, pick its language and try again.
+1. Select **Transcribe sample**. The Mandarin recording should read “我想问我在滨海新区有房。” Click a time to play that line again.
+2. Drop your own recording or video onto the page and select **Transcribe**. For a short video, download the [FunClip sample](https://github.com/modelscope/FunClip/blob/main/docs/chapters/chapters.mp4) and try it in a browser with H.264 and AAC support.
+3. Choose **Edit text**, correct a line, then select **Apply edits**. The transcript and video captions update together. The times stay the same.
+4. Save **TXT** for your notes, **SRT** for a video editor or **VTT** for a web player. The subtitles are separate files. The original video stays unchanged. Save your changes before switching clips or reloading.
+
+Use clips from 0.25 seconds to 5 minutes, up to 32 MB. WAV and MP3 are good starting points. M4A, MP4 and WebM depend on your browser's codecs. If a video fails, check that it has audio, try another browser or use a WAV or MP3 of its soundtrack. The model recognizes Mandarin, Cantonese, English, Japanese and Korean. If auto-detection struggles with a short clip, pick its language and try again.
 
 ## What runs on your device
 
@@ -36,10 +41,12 @@ node --test tests/*.test.mjs
 python3 -m unittest discover -s tests -p 'test_*.py'
 ```
 
-For an optional end-to-end check, start the local server above, then run these commands in a second terminal from `web/`. The check uses the public sample three times, including once as a local file with the browser offline, and verifies TXT, SRT, playback and model caching.
+For an optional end-to-end check, start the local server above, then run these commands in a second terminal from `web/`. The check uses the public sample to verify editing, playback, offline file selection, switching back to the sample, model caching and all three download formats.
 
 ```sh
 npm install --no-save --no-package-lock playwright
 npx playwright install chromium
 node tests/browser.cjs
 ```
+
+To check video playback and the caption track too, run `VIDEO_SAMPLE=/path/to/clip.webm node tests/browser.cjs` with a short video containing speech. Use a codec supported by the test browser, such as VP8 with Opus.

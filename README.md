@@ -5,7 +5,7 @@
 
 SenseVoice is a speech foundation model with multiple speech understanding capabilities, including automatic speech recognition (ASR),  spoken language identification (LID), speech emotion recognition (SER), and audio event detection (AED). 
 
-**[Transcribe audio and export SRT subtitles in your browser](https://huggingface.co/spaces/FunAudioLLM/SenseVoice-Web)** · Try the sample or choose a recording up to 5 minutes and 32 MB. Audio stays on your device. The first run downloads about 256 MB. [Self-host the demo](./web/README.md).
+**[Caption audio and video in your browser](https://funaudiollm-sensevoice-web.static.hf.space/)** · Try the sample or drop a clip (up to 5 minutes and 32 MB). Correct the text and save TXT, SRT or WebVTT. Files stay on your device. The first run downloads about 256 MB. [Formats and self-hosting](./web/README.md).
 
 **[Same words, different tone](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=emotion)** · Listen to two readings of the same sentence. Which sounds happier? Select **Compare both on CPU** to see the transcripts and predicted emotion tags side by side. No upload or installation needed.
 

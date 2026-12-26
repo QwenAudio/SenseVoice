@@ -21,11 +21,13 @@ async function check(browser) {
   const sample = path.join(__dirname, '../assets/sample.wav');
   const expected = '我想问我在滨海新区有房。';
 
-  async function run() {
+  async function run(transcript = expected) {
     await page.click('#run');
     await page.waitForSelector('#result:visible, #status.error', { timeout: 120000 });
     assert.ok(await page.isVisible('#result'), await page.textContent('#status'));
-    assert.equal((await page.locator('.cue span').allTextContents()).join(''), expected);
+    const lines = await page.locator('.cue span').allTextContents();
+    assert.ok(lines.length);
+    if (transcript) assert.equal(lines.join(''), transcript);
   }
   async function save(extension) {
     const [file] = await Promise.all([
@@ -40,6 +42,7 @@ async function check(browser) {
   await run();
   assert.equal((await save('txt')).trim(), expected);
   assert.match(await save('srt'), /00:00:0\d,\d{3} --> .*\n我/);
+  assert.match(await save('vtt'), /^WEBVTT\n\n00:00:0\d\.\d{3} --> .*\n我/);
   await page.locator('.cue button').last().click();
   await page.waitForFunction(() => !document.querySelector('audio').paused);
   const count = calls.length;
@@ -47,6 +50,50 @@ async function check(browser) {
   await page.setInputFiles('#file', sample);
   await page.waitForSelector('#result[hidden]', { state: 'attached' });
   await run();
+  const video = process.env.VIDEO_SAMPLE;
+  if (video) {
+    assert.match(await page.getAttribute('#file', 'accept'), /\.mp4/);
+    await page.setInputFiles('#file', video);
+    await page.waitForSelector('#video:visible');
+    await run(null);
+    await page.evaluate(() => { document.querySelector('video').textTracks[0].mode = 'disabled'; });
+  }
+  const first = page.locator('.cue textarea').first();
+  const caption = '更正 <A & B>';
+  await page.click('#edit');
+  await first.fill(' ');
+  assert.ok(await page.isDisabled('#apply'));
+  assert.ok(await page.isDisabled('#run'));
+  await first.fill(caption);
+  await page.click('#locale');
+  assert.equal(await first.inputValue(), caption);
+  await page.click('#apply');
+  await page.click('#edit');
+  await first.fill('discard this change');
+  await page.click('#cancel');
+  assert.equal(await page.locator('.cue span').first().textContent(), caption);
+  assert.ok((await save('txt')).startsWith(caption));
+  assert.ok((await save('srt')).includes('\n' + caption + '\n'));
+  const escaped = '更正 &lt;A &amp; B&gt;';
+  assert.ok((await save('vtt')).includes('\n' + escaped + '\n'));
+  if (video) {
+    const native = await page.evaluate(() => {
+      const track = document.querySelector('video').textTracks[0];
+      const mode = track.mode;
+      track.mode = 'showing';
+      return [mode, track.cues[0].text, track.cues.length];
+    });
+    assert.deepEqual(native, ['disabled', escaped, await page.locator('.cue').count()]);
+  }
+  await page.click('#sample');
+  await run();
+  assert.ok(await page.isHidden('#video'));
+  await page.evaluate(() => {
+    document.querySelector('.cue button').click();
+    document.querySelector('audio').pause();
+  });
+  await page.waitForFunction(() => document.querySelector('audio').paused);
+  assert.equal(await page.textContent('#status'), '');
   assert.equal(calls.length, count);
   await context.setOffline(false);
   await page.reload();
@@ -56,7 +103,7 @@ async function check(browser) {
     assert.deepEqual([method, origin, query], ['GET', base, '']);
   }
   assert.deepEqual(errors, []);
-  console.log('Sample, downloads, playback, offline input and cached model passed.');
+  console.log('Sample, editing, downloads, playback, offline input and cached model passed.');
 }
 
 (async () => {
