@@ -944,6 +944,7 @@ class SenseVoiceSmall(nn.Module):
                     torch.tensor(token_ids).unsqueeze(0).long().to(logits_speech.device),
                     (encoder_out_lens-4).long()[i],
                     torch.tensor(len(token_ids)).unsqueeze(0).long().to(logits_speech.device),
+                    blank=self.blank_id,
                     ignore_id=self.ignore_id,
                 )
 
@@ -953,7 +954,7 @@ class SenseVoiceSmall(nn.Module):
                 ts_max = encoder_out_lens[i] - 4
                 for pred_token, pred_frame in pred:
                     _end = _start + len(list(pred_frame))
-                    if pred_token != 0:
+                    if pred_token != self.blank_id:
                         if token_id >= len(token_ids) or int(pred_token) != token_ids[token_id]:
                             raise ValueError("CTC alignment does not match the decoded token sequence")
                         owner = token_owners[token_id]

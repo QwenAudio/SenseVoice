@@ -129,6 +129,37 @@ class TimestampContractTest(unittest.TestCase):
         )
         self.assertEqual(results, [{"key": "empty", "text": "", "timestamp": [], "words": []}])
 
+    def test_timestamps_use_the_same_blank_as_decoding(self):
+        methods = load_model_methods()
+        blank = 7
+        # Zero is a regular token in this vocabulary. Two blank frames separate
+        # the words and a trailing blank must not extend the second word.
+        frames = [1, 2, 3, 4, 5, blank, blank, 0, blank]
+        logits = torch.full((1, len(frames), 8), -10.0)
+        for frame, token in enumerate(frames):
+            logits[0, frame, token] = 0.0
+        model = SimpleNamespace(
+            lid_dict={"zh": 0}, textnorm_dict={"woitn": 0},
+            embed=lambda ids: torch.zeros(*ids.shape, 8),
+            encoder=lambda speech, lengths: (speech, lengths),
+            ctc=SimpleNamespace(log_softmax=lambda x: logits),
+            blank_id=blank, ignore_id=-1,
+        )
+        model.post = lambda timestamps: methods["post"](model, timestamps)
+        tokenizer = SimpleNamespace(
+            decode=Mock(return_value="A B"),
+            text2tokens=lambda text: ["zh", "neutral", "speech", "woitn", "▁A", "▁B"],
+            tokens2ids=lambda tokens: [[5], [0]],
+        )
+        results, _ = methods["inference"](
+            model, torch.zeros(1, 5, 8), torch.tensor([5]), key=["sample"],
+            tokenizer=tokenizer, data_type="fbank", device="cpu",
+            language="zh", output_timestamp=True,
+        )
+        tokenizer.decode.assert_called_once_with([1, 2, 3, 4, 5, 0])
+        self.assertEqual(results[0]["words"], ["A", "B"])
+        self.assertEqual(results[0]["timestamp"], [[0, 30], [150, 210]])
+
     def test_batch_alignment_uses_each_items_length(self):
         methods = load_model_methods()
         logits = torch.full((2, 12, 6), -10.0)
