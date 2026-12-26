@@ -281,6 +281,19 @@ inline std::string format_verbose_segments(const std::vector<TranscriptSegment> 
     return output;
 }
 
+inline std::string webvtt_escape(const std::string &text) {
+    std::string output;
+    for (char c : text) {
+        switch (c) {
+            case '&': output += "&amp;"; break;
+            case '<': output += "&lt;"; break;
+            case '>': output += "&gt;"; break;
+            default: output.push_back(c);
+        }
+    }
+    return output;
+}
+
 inline std::string format_subtitles(const std::vector<TranscriptSegment> &segments, bool webvtt) {
     std::string output = webvtt ? "WEBVTT\n\n" : "";
     size_t cue = 1;
@@ -288,7 +301,9 @@ inline std::string format_subtitles(const std::vector<TranscriptSegment> &segmen
         if (segment.text.empty()) continue;
         if (!webvtt) output += std::to_string(cue++) + "\n";
         output += format_timestamp(segment.start_ms, webvtt) + " --> " +
-                  format_timestamp(segment.end_ms, webvtt) + "\n" + segment.text + "\n\n";
+                  format_timestamp(segment.end_ms, webvtt) + "\n";
+        output += webvtt ? webvtt_escape(segment.text) : segment.text;
+        output += "\n\n";
     }
     return output;
 }
