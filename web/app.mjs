@@ -240,7 +240,7 @@ async function select(file, preview = '') {
 
 const label = p => p.channel ? '[' + p.channel + '] ' : '';
 const cues = () => parts.flatMap(p => p.channel
-  ? [{ ...p.cues[0], text: label(p) + p.text }] : p.cues);
+  ? [{ ...p.cues[0], text: label(p) + p.cues[0].text }] : p.cues);
 const text = () => parts.filter(p => p.text).map(p => label(p) + p.text).join('\n');
 
 function showResult(scroll) {

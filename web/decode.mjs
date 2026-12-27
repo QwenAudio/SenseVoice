@@ -133,13 +133,18 @@ export function applyEdits(parts, lines) {
     let cursor = 0;
     let text = '';
     const cues = part.cues.map(cue => {
-      const replacement = lines[i++]?.replace(/[\r\n]+/g, ' ').trim();
-      if (!replacement) throw new RangeError('Missing caption text');
-      const start = part.text.indexOf(cue.text, cursor);
+      // A blank line would end the cue in SRT and WebVTT.
+      const rows = lines[i++]?.split(/[\r\n]+/).map(row => row.trim()).filter(Boolean);
+      if (!rows?.length) throw new RangeError('Missing caption text');
+      const { plain = cue.text, ...rest } = cue;
+      const start = part.text.indexOf(plain, cursor);
       if (start < 0) throw new RangeError('Caption outside transcript');
+      // Preserve the original transcript when wrapping text without spaces.
+      const replacement = rows.join('') === plain ? plain : rows.join(' ');
       text += part.text.slice(cursor, start) + replacement;
-      cursor = start + cue.text.length;
-      return { ...cue, text: replacement };
+      cursor = start + plain.length;
+      if (rows.length === 1) return { ...rest, text: replacement };
+      return { ...rest, text: rows.join('\n'), plain: replacement };
     });
     return { ...part, text: text + part.text.slice(cursor), cues };
   });
