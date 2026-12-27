@@ -95,6 +95,7 @@ footer span{margin-right:auto}
 
 #video{display:block;width:100%;max-height:46vh;background:#101b19;border-radius:8px}
 #editing{margin-top:10px}
+.cue span{white-space:pre-line;overflow-wrap:anywhere}
 .cue textarea{flex:1;min-width:0;resize:vertical;font:inherit;color:var(--ink);border:1px solid #93ab9e;border-radius:8px;padding:7px 9px}
 .cue textarea[aria-invalid=true]{border-color:#a22918}
 #apply{color:#fff;background:#176954}

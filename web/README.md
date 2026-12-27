@@ -8,6 +8,17 @@
 
 Play the clip, select **Edit text**, change a line and choose **Apply edits**. Save **SRT** and **Download video** to get a matching pair for [cutting by caption in FunClip](https://github.com/modelscope/FunClip/blob/main/docs/chapters/README.md#cut-by-srt). The preview shows saved results. Select **Run model on video** to transcribe it again on your device. Save your edits first.
 
+### Keep two lines in one caption
+
+In **Edit text**, press Enter where you want the line to wrap, then choose **Apply edits**. The video preview, SRT and VTT keep the break and the original time range. Blank lines are removed. Copy and TXT use continuous text.
+
+For example, if a Japanese line is too wide in a video editor, wrap it after the comma. In OpenCut Classic, choose **Captions → Import** and select the saved UTF-8 SRT. Check the result at your project's font size and aspect ratio.
+
+```text
+今日はこの町の小さな公園を歩きながら、
+季節の変化を感じてみましょう。
+```
+
 ## Transcribe the two sides of a call
 
 [Try the 8 kHz stereo example](https://funaudiollm-sensevoice-web.static.hf.space/?demo=stereo) · [试改双声道字幕](https://funaudiollm-sensevoice-web.static.hf.space/?demo=stereo&lang=zh)

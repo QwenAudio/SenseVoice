@@ -21,9 +21,21 @@ test('edits preserve word spacing, punctuation and offsets across chunks', () =>
   const changed = applyEdits(parts, ['Yes.', ' No.\r\nMaybe. ', '可以！', '继续。']);
   assert.deepEqual(changed.map(p => p.text), ['Yes. No. Maybe.', '可以！继续。', 'Plain']);
   assert.equal(changed[1].cues[0].start, 6);
-  assert.ok(toSrt(changed[0].cues).includes('No. Maybe.'));
+  assert.ok(toSrt(changed[0].cues).includes('No.\nMaybe.'));
   assert.equal(applyEdits(changed, ['A', 'B', 'C', 'D'])[0].text, 'A B');
   assert.deepEqual(parts, copy);
+});
+
+test('manual line breaks survive repeated edits without splitting cues or changing TXT', () => {
+  const parts = [{ text: '甲乙。甲乙。', cues: [cue('甲乙。'), cue('甲乙。', 1)] }];
+  const wrapped = applyEdits(parts, [' 甲\r\n \r\n乙。 ', '甲乙。']);
+  assert.equal(wrapped[0].text, parts[0].text);
+  assert.equal(toSrt(wrapped[0].cues),
+    '1\n00:00:00,000 --> 00:00:00,700\n甲\n乙。\n\n2\n00:00:01,000 --> 00:00:01,700\n甲乙。\n');
+  const again = applyEdits(wrapped, ['A & B\n<C>', '好。']);
+  assert.equal(again[0].text, 'A & B <C>好。');
+  assert.ok(toVtt(again[0].cues).includes('A &amp; B\n&lt;C&gt;\n\n00:00:01.000'));
+  assert.deepEqual(applyEdits(again, ['甲乙。', '甲乙。']), parts);
 });
 
 test('empty or missing lines cannot silently remove a cue', () => {

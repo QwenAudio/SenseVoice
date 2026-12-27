@@ -24,8 +24,13 @@ async function check(browser) {
   assert.ok(requests.every(url => url.startsWith(base + '/') && !url.includes('/assets/') && !url.endsWith('worker.mjs')));
   await page.context().setOffline(true);
   await page.click('#edit');
-  await page.locator('.cue textarea').nth(1).fill('Changed!');
+  await page.locator('.cue textarea').nth(1).fill('Changed!\nSecond line');
   await page.click('#apply');
+  assert.equal(await page.locator('.cue span').nth(1).innerText(), 'Changed!\nSecond line');
+  assert.equal(await clip.evaluate(video => video.textTracks[0].cues[1].text), 'Changed!\nSecond line');
+  await page.click('#edit');
+  assert.equal(await page.locator('.cue textarea').nth(1).inputValue(), 'Changed!\nSecond line');
+  await page.click('#cancel');
   await page.click('#locale');
   assert.equal(await page.locator('#title').textContent(), 'Saved captions');
   for (const id of ['srt', 'vtt', 'txt', 'download-example']) {
@@ -36,7 +41,7 @@ async function check(browser) {
       assert.ok(data.length > 50000);
     } else {
       assert.equal(file.suggestedFilename(), 'chapters.' + id);
-      assert.ok(data.toString().includes('Changed!'));
+      assert.ok(data.toString().includes(id === 'txt' ? 'Changed! Second line' : 'Changed!\nSecond line'));
     }
   }
   assert.equal(requests.length, calls);
@@ -54,16 +59,16 @@ async function check(browser) {
   await page.context().setOffline(true);
   await page.click('#edit');
   assert.ok(await page.isDisabled('#channel'));
-  await page.locator('textarea').nth(1).fill('Right side');
+  await page.locator('textarea').nth(1).fill('Right\nside');
   await page.click('#apply');
   await page.selectOption('#channel', 'left');
   assert.ok(await page.isHidden('#result'));
   await page.selectOption('#channel', 'both');
   await page.click('#locale');
-  assert.equal(await page.locator('.cue span').nth(1).textContent(), '[R] Right side');
+  assert.equal(await page.locator('.cue span').nth(1).textContent(), '[R] Right\nside');
   const [file] = await Promise.all([page.waitForEvent('download'), page.click('#srt')]);
   assert.equal(file.suggestedFilename(), 'alternating-both.srt');
-  assert.ok((await fs.readFile(await file.path(), 'utf8')).includes('[R] Right side'));
+  assert.ok((await fs.readFile(await file.path(), 'utf8')).includes('[R] Right\nside'));
   assert.deepEqual(errors, []);
   console.log('Video and stereo previews, offline edits, exports and file switch passed.');
 }
