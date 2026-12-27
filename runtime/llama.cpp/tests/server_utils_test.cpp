@@ -70,5 +70,11 @@ int main() {
           "WEBVTT\n\n00:00:00.770 --> 00:00:05.980\nhello\n\n");
     CHECK(format_verbose_segments(segments) ==
           "{\"id\":0,\"start\":0.77,\"end\":5.98,\"start_ms\":770,\"end_ms\":5980,\"text\":\"hello\"}");
+
+    const std::vector<TranscriptSegment> tagged = {{1580, 13060, "<|ko|><|NEUTRAL|>하위 &lt;"}};
+    CHECK(format_subtitles(tagged, true) ==
+          "WEBVTT\n\n00:00:01.580 --> 00:00:13.060\n&lt;|ko|&gt;&lt;|NEUTRAL|&gt;하위 &amp;lt;\n\n");
+    CHECK(format_subtitles(tagged, false) ==
+          "1\n00:00:01,580 --> 00:00:13,060\n<|ko|><|NEUTRAL|>하위 &lt;\n\n");
     return failures == 0 ? 0 : 1;
 }
