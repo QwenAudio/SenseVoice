@@ -142,7 +142,7 @@ The following examples use the source files in this repository. Run this command
 python -m pip install -r requirements.txt
 ```
 
-The examples and the speaker diarization pipeline require `funasr>=1.3.26`. The command above installs missing requirements and keeps compatible versions. To upgrade FunASR separately, run `python -m pip install -U funasr`.
+This command keeps compatible packages. If the WebUI joins English or Korean words across pauses, upgrade FunASR with `python -m pip install -U funasr` and restart the WebUI.
 
 <a name="Usage"></a>
 # Usage

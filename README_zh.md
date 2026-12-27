@@ -179,7 +179,7 @@ print(rich_transcription_postprocess(result[0]["text"]))
 python -m pip install -r requirements.txt
 ```
 
-示例与说话人分离流程需要 `funasr>=1.3.26`。上面的命令会补齐依赖，保留已安装的兼容版本。如需单独升级 FunASR，可运行 `python -m pip install -U funasr`。
+这条命令会保留已安装的兼容版本。如果网页端把停顿前后的英语或韩语单词连在一起，请运行 `python -m pip install -U funasr`，然后重启网页端。
 
 <a name="用法教程"></a>
 
