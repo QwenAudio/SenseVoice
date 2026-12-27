@@ -21,6 +21,7 @@ import threading
 import time
 import wave
 
+OP_CONTINUATION = 0x0
 OP_TEXT = 0x1
 OP_BIN = 0x2
 OP_CLOSE = 0x8
@@ -108,26 +109,47 @@ class WSClient:
         data = self._recvn(ln)
         if masked:
             data = bytes(b ^ mask_key[i % 4] for i, b in enumerate(data))
-        return op, data
+        return bool(b0 & 0x80), op, data
 
     def _read_loop(self):
+        message_op = None
+        fragments = bytearray()
         try:
             while not self._stop.is_set():
-                op, data = self._recv_frame()
+                final, op, data = self._recv_frame()
                 if op == OP_PING:
                     self._send_frame(OP_PONG, data)
                     continue
                 if op == OP_CLOSE:
                     self.events.put(("close", data))
                     break
-                self.events.put((op, data))
+                if op == OP_PONG:
+                    continue
+
+                # A JSON event can span frames, even inside a UTF-8 character.
+                # Control frames above do not interrupt the current message.
+                if op == OP_CONTINUATION:
+                    if message_op is None:
+                        raise RuntimeError("unexpected continuation frame")
+                    fragments.extend(data)
+                    if final:
+                        self.events.put((message_op, bytes(fragments)))
+                        fragments.clear()
+                        message_op = None
+                elif message_op is not None:
+                    raise RuntimeError("expected a continuation frame")
+                elif final:
+                    self.events.put((op, data))
+                else:
+                    message_op = op
+                    fragments.extend(data)
         except RuntimeError:
             self.events.put(("close", b""))
         except socket.error:
             self.events.put(("close", b""))
 
     def next_event(self, timeout):
-        """Block up to `timeout`s for the next (opcode, payload) datum frame."""
+        """Block up to `timeout`s for the next complete (opcode, payload) message."""
         try:
             return self.events.get(timeout=timeout)
         except queue.Empty:
