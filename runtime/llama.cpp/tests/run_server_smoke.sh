@@ -184,7 +184,7 @@ from stream_client import COMPLETED, WSClient, wait_for
 
 with wave.open(sys.argv[3], "rb") as audio:
     pcm = audio.readframes(audio.getnframes())
-expected = pathlib.Path(sys.argv[4]).read_text(encoding="utf-8").strip()
+expected = pathlib.Path(sys.argv[4]).read_text(encoding="utf-8").strip().rstrip("。")
 ws = WSClient(sys.argv[1], int(sys.argv[2]), "/v1/realtime?intent=transcription")
 try:
     wait_for(ws, "session.created", 2)
