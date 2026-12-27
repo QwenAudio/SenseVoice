@@ -385,7 +385,10 @@ curl -fsS -F 'files=@runtime/llama.cpp/tests/sample.wav' http://127.0.0.1:50000/
 `result[0].clean_text` に「滨海新区」が含まれることを確認します。
 [ローカルの API 画面](http://127.0.0.1:50000/docs)から自分の音声も試せます。
 ポートはローカルホストでのみ公開されます。`docker compose down` で停止してもモデルは保持されます。
-起動が遅いときは `docker compose logs --tail 50 sensevoice` でログを確認してください。
+最近の ModelScope では、初回の `model.pt` のダウンロードに最大 4 接続を使います。
+`unhealthy` と表示されたら、`docker compose logs --tail 50 sensevoice` で進捗を確認します。
+ダウンロードが進んでいる場合は、完了後に `docker compose ps` で状態を確認してください。
+プロキシが範囲リクエストを拒否する場合は、環境変数 `MODELSCOPE_DOWNLOAD_PARALLEL_WORKERS=1` を設定してから、同じ起動コマンドを実行してください。
 
 ### NVIDIA GPU 版
 

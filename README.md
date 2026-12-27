@@ -410,7 +410,10 @@ curl -fsS -F 'files=@runtime/llama.cpp/tests/sample.wav' http://127.0.0.1:50000/
 Check that `result[0].clean_text` contains `滨海新区`. To try your own file,
 open [the API docs](http://127.0.0.1:50000/docs). The port is bound to
 localhost. Stop with `docker compose down` to keep the cached model.
-If startup stalls, check `docker compose logs --tail 50 sensevoice` for download errors.
+The first download of `model.pt` uses up to four connections with recent ModelScope clients.
+If the service reports `unhealthy`, check `docker compose logs --tail 50 sensevoice`.
+While the download is progressing, let it finish and check `docker compose ps`.
+If a proxy rejects range requests, set `MODELSCOPE_DOWNLOAD_PARALLEL_WORKERS=1` in your shell and run the same start command again.
 
 ### NVIDIA GPU
 
