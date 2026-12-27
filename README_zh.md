@@ -8,6 +8,8 @@ SenseVoice 是具有音频理解能力的音频基础模型，包括语音识别
 
 **[在浏览器里给录音和视频加字幕](https://funaudiollm-sensevoice-web.static.hf.space/?lang=zh)** · 试用示例或拖入最长 5 分钟、最大 32 MB 的文件，校对后下载 TXT、SRT 或 WebVTT。文件留在本机，首次转写需下载约 256 MB。[支持格式和自行部署](./web/README.md)。
 
+**[在 Windows 10/11 x64 上离线生成 SRT 字幕](https://www.funasr.com/deploy/llama-cpp.html#windows-subtitles)**。核对 ZIP 校验值，完整解压后打开 `FunASR.exe`，拖入 WAV、MP3 或 FLAC 即可。内含 SenseVoiceSmall，用 CPU 就能运行，无需安装 Python。
+
 **[同一句话，两种语气](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=emotion)** · 听听两段英文录音，哪一段听起来更开心？点击 **Compare both on CPU**，并排查看转写和模型预测的情感标签。无需安装或上传录音。
 
 **用 CPU 转写一段六秒录音。** 在 Linux 或搭载 Apple 芯片的 Mac 上，[下载命令行程序](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6)，再[按示例转写](https://www.funasr.com/llama-cpp.html#sensevoice-cpu)。Q8 模型、语音活动检测模型和录音共约 256 MB。加上 `--srt` 可生成字幕。如需麦克风实时字幕，请[从源码构建服务](./runtime/llama.cpp/sensevoice-server/README.md#try-live-captions-on-cpu)。
