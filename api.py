@@ -67,6 +67,8 @@ def _decode_upload(data: bytes):
         audio = torch.from_numpy(samples.T)  # channels, frames, as returned by torchaudio.load
     if not audio.numel():
         raise HTTPException(status_code=400, detail="The audio file is empty.")
+    if not torch.isfinite(audio).all():
+        raise HTTPException(status_code=400, detail="The audio file contains non-finite samples.")
     return audio, sample_rate
 
 
