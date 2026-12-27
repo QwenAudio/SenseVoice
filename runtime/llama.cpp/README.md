@@ -26,21 +26,28 @@ The first configure normally fetches the llama.cpp revision pinned in
 local checkout via `-DFETCHCONTENT_SOURCE_DIR_LLAMA=/absolute/path/to/llama.cpp`
 when configuring. You do not need to copy examples into a llama.cpp checkout.
 
-**2. Get one model file.** If you already have the F16 GGUF, set `MODEL` to
-its path and skip this block. Otherwise, with permission to install the CLI and
-download that file from [the model repository](https://huggingface.co/FunAudioLLM/SenseVoiceSmall-GGUF):
+**2. Get one model file.** [Download the F16 model (470 MB)](https://huggingface.co/FunAudioLLM/SenseVoiceSmall-GGUF/resolve/main/sensevoice-small-f16.gguf)
+and save it as `models/sensevoice-small-f16.gguf` under `runtime/llama.cpp`.
+If you already have the file, set `MODEL` to its path instead.
 
 ```bash
-python3 -m venv .venv-hf
-.venv-hf/bin/python -m pip install "huggingface_hub[cli]==0.36.2"
-.venv-hf/bin/hf download FunAudioLLM/SenseVoiceSmall-GGUF sensevoice-small-f16.gguf --local-dir ./models
 MODEL=./models/sensevoice-small-f16.gguf
 ```
 
-This selects one file by name. The separate `download-funasr-model.sh sensevoice`
-helper requests all matching ASR GGUFs **and** the VAD weights; it is not needed
-for this example. If the Hub request fails, fix the reported access, certificate
-or file error before retrying; do not fall back to downloading the entire repo.
+<details>
+<summary>Download from a terminal with the Hugging Face CLI</summary>
+
+If `hf` is already on your PATH, run the download command directly. To
+install it in a Python environment, run `python -m pip install -U huggingface_hub`.
+
+```bash
+hf download FunAudioLLM/SenseVoiceSmall-GGUF sensevoice-small-f16.gguf --local-dir ./models
+```
+
+This selects just the F16 model. The `download-funasr-model.sh sensevoice`
+helper also fetches other ASR models and VAD weights.
+
+</details>
 
 **3. Transcribe the supplied clip and check it.** With the local binary, GGUF,
 and sample in place, this step does not use the network or upload the audio:
