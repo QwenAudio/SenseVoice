@@ -364,6 +364,8 @@ python demo_libtorch.py
 
 ### 部署
 
+[在 LibreChat 中用 SenseVoice 语音输入](./examples/librechat/README_zh.md) · [复制语音配置](./examples/librechat/stt.yaml)
+
 ### 使用 FastAPI 部署
 
 安装依赖后，在仓库根目录启动服务。首次启动时会按需下载 SenseVoiceSmall。

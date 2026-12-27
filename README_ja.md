@@ -344,6 +344,8 @@ python demo_libtorch.py
 
 ### 展開
 
+[LibreChat で SenseVoice を使って音声入力する（英語）](./examples/librechat/README.md) · [音声設定の YAML](./examples/librechat/stt.yaml)
+
 ### FastAPIを使った展開
 
 依存パッケージをインストールしてから、リポジトリのルートでサーバーを起動します。

@@ -365,6 +365,8 @@ The short example needs no voice activity detector. For longer recordings, see [
 
 ## Service
 
+[Dictate in LibreChat with SenseVoice](./examples/librechat/README.md) · [Copy the speech configuration](./examples/librechat/stt.yaml)
+
 ### Deployment with FastAPI
 
 After installing the requirements, start the server from the repository root.
