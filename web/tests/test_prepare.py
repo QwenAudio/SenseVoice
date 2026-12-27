@@ -89,6 +89,12 @@ class PrepareTest(unittest.TestCase):
             self.local()
         self.assertFalse(self.assets.exists())
 
+    def test_stereo_preview_matches_its_caption_fixture(self):
+        self.override("STEREO_SHA256", "0" * 64)
+        with self.assertRaisesRegex(ValueError, "alternating.wav"):
+            self.local()
+        self.assertFalse(self.assets.exists())
+
     def test_invalid_vectors(self):
         for value in (b"", b"<AddShift> 560 560\n<LearnRateCoef> 0 [ 1 2 ]",
                       self.files["am.mvn"].replace(b"-2 ", b"nan ")):

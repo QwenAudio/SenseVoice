@@ -50,6 +50,36 @@ async function check(browser) {
   await page.setInputFiles('#file', sample);
   await page.waitForSelector('#result[hidden]', { state: 'attached' });
   await run();
+  assert.ok(await page.isHidden('#channel'));
+  const stereo = await fs.readFile(path.join(__dirname, '../example/alternating.wav'));
+  const upload = () => page.setInputFiles('#file', {
+    name: 'local.wav', mimeType: 'audio/wav', buffer: stereo,
+  });
+  await upload();
+  await page.waitForSelector('#channel:visible');
+  assert.equal(await page.inputValue('#channel'), 'mix');
+  await page.selectOption('#channel', 'both');
+  await run(null);
+  const combined = await save('srt');
+  const sides = await page.locator('.cue span').allTextContents();
+  assert.deepEqual(sides.map(line => line.slice(0, 3)), ['[L]', '[R]', '[L]']);
+  for (const [key, label] of [['left', '[L]'], ['right', '[R]']]) {
+    await page.selectOption('#channel', key);
+    await run(sides.filter(line => line.startsWith(label)).map(line => line.slice(4)).join(''));
+  }
+  // Zero just the right side of the sample’s PCM16 stereo WAV.
+  for (let i = 46; i < stereo.length; i += 4) stereo.writeInt16LE(0, i);
+  await upload();
+  await page.waitForSelector('#channel:visible');
+  assert.equal(await page.inputValue('#channel'), 'mix');
+  await page.selectOption('#channel', 'right');
+  assert.ok(await page.isHidden('#result'));
+  await page.click('#run');
+  await page.waitForSelector('#channel:enabled');
+  assert.ok(await page.isHidden('#result'));
+  assert.match(await page.textContent('#status'), /No speech on the right/);
+  await page.selectOption('#channel', 'left');
+  await run(null);
   const video = process.env.VIDEO_SAMPLE;
   if (video) {
     assert.match(await page.getAttribute('#file', 'accept'), /\.mp4/);
@@ -102,6 +132,9 @@ async function check(browser) {
   for (const [method, origin, , query] of calls) {
     assert.deepEqual([method, origin, query], ['GET', base, '']);
   }
+  await page.goto(base + '/?demo=stereo');
+  await page.waitForSelector('#result:visible');
+  assert.equal(await save('srt'), combined);
   assert.deepEqual(errors, []);
   console.log('Sample, editing, downloads, playback, offline input and cached model passed.');
 }

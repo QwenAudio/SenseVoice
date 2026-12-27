@@ -1,18 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decode, toSrt } from '../decode.mjs';
+import { applyEdits, decode, mergeChannels, toSrt } from '../decode.mjs';
 
 const tags = ['<|en|>', '<|HAPPY|>', '<|Speech|>', '<|withitn|>'];
 
 // Make a small vocabulary with the same blank and SentencePiece conventions.
-function run(frames, { labels = tags, padding = [], duration = 10 } = {}) {
+function run(frames, { labels = tags, padding = [], duration = 10, splitChannel = false } = {}) {
   const sequence = [...labels, ...frames, ...padding];
   const tokens = [...new Set(['<unk>', ...sequence.filter(Boolean)])];
   const logits = new Float32Array(sequence.length * tokens.length).fill(-8);
   sequence.forEach((piece, index) => {
     logits[index * tokens.length + (piece ? tokens.indexOf(piece) : 0)] = -1;
   });
-  return decode(logits, sequence.length - padding.length, tokens, duration);
+  return decode(logits, sequence.length - padding.length, tokens, duration, splitChannel);
 }
 
 test('read tags separately and collapse adjacent IDs before removing blanks', () => {
@@ -97,4 +97,26 @@ test('punctuation alone is not a transcript, but single numbers and letters are'
     assert.deepEqual(run([piece]).cues, []);
   }
   for (const word of ['5', '嗯', '네', 'あ', 'I']) assert.equal(run([word]).text, word);
+});
+
+test('a delayed period on a split call cannot cover the next turn', () => {
+  const frames = ['答', ...Array(40).fill(null), '。'];
+  assert.equal(run(frames).cues[0].end, 2.7);
+  const split = run(frames, { splitChannel: true });
+  assert.deepEqual(split.cues, [{ text: '答。', start: 0, end: 0.24 }]);
+  assert.equal(run(['答', '。'], { splitChannel: true }).cues[0].end, 0.3);
+});
+
+test('separate tracks keep overlaps, order and labels when edited', () => {
+  const left = run(['一', '。', ...Array(18).fill(null), '三']);
+  const right = run(['二', '。']);
+  const merged = mergeChannels([left], [right]);
+  assert.deepEqual(merged.map(p => [p.text, p.channel]), [['一。', 'L'], ['二。', 'R'], ['三', 'L']]);
+  assert.equal(merged[0].cues[0].start, merged[1].cues[0].start);
+  const changed = applyEdits(merged, ['a', 'b', 'c']);
+  assert.deepEqual(changed.map(p => p.channel), ['L', 'R', 'L']);
+  assert.deepEqual(changed[1].cues[0], { ...right.cues[0], text: 'b' });
+  assert.equal(right.text, '二。');
+  assert.deepEqual(mergeChannels([], [right]), [merged[1]]);
+  assert.deepEqual(mergeChannels([], []), []);
 });

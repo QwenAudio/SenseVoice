@@ -2,6 +2,19 @@
 export const RATE = 16000;
 export const MAX_SECONDS = 300;
 
+// Keep the original downmix for the waveform and the default transcription.
+// Only a two-channel recording has an unambiguous left/right choice here.
+export function audioTracks(decoded) {
+  const mix = new Float32Array(decoded.length);
+  for (let c = 0; c < decoded.numberOfChannels; c++) {
+    const samples = decoded.getChannelData(c);
+    for (let i = 0; i < mix.length; i++) mix[i] += samples[i] / decoded.numberOfChannels;
+  }
+  return decoded.numberOfChannels === 2
+    ? { mix, left: decoded.getChannelData(0), right: decoded.getChannelData(1) }
+    : { mix };
+}
+
 function power(pcm, lo, hi) {
   let sum = 0;
   for (let i = lo; i < hi; i++) sum += pcm[i] * pcm[i];

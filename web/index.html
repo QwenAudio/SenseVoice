@@ -61,12 +61,20 @@
     </div>
     <p id="video-info" class="tip" hidden>
       <a id="download-example" download data-zh="下载样片">Download video</a>
-      <a href="https://github.com/modelscope/FunClip/blob/main/docs/chapters/README.md#cut-by-srt" target="_blank" rel="noopener" data-zh="用 FunClip 按字幕剪片 ↗">Cut by caption with FunClip ↗</a>
+      <a id="cut-video" href="https://github.com/modelscope/FunClip/blob/main/docs/chapters/README.md#cut-by-srt" target="_blank" rel="noopener" data-zh="用 FunClip 按字幕剪片 ↗">Cut by caption with FunClip ↗</a>
       <a href="https://github.com/modelscope/FunClip/blob/main/docs/chapters/README.md#sample-credits--样片来源" target="_blank" rel="noopener" data-zh="来源与许可 · CC BY 4.0">Credits · CC BY 4.0</a>
     </p>
     <p id="formats" class="tip" data-zh="可拖入 WAV、MP3、M4A、MP4 或 WebM，最长 5 分钟、最大 32 MB。能否读取取决于浏览器支持的编码。">Drop a WAV, MP3, M4A, MP4 or WebM here. Up to 5 min and 32 MB. Codec support varies by browser.</p>
     <div id="inference">
       <div class="actions">
+        <label id="channel-picker" hidden><span data-zh="转写声道">Channels</span>
+          <select id="channel" aria-describedby="channel-info">
+            <option value="mix" data-zh="混音">Mix</option>
+            <option value="left" data-zh="仅左声道">Left only</option>
+            <option value="right" data-zh="仅右声道">Right only</option>
+            <option value="both" data-zh="左右分别转写">Both separately</option>
+          </select>
+        </label>
         <label><span data-zh="语种">Language</span>
           <select id="language">
             <option value="0" data-zh="自动识别">Auto-detect</option>
@@ -82,6 +90,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
         </button>
       </div>
+      <p class="tip" id="channel-info" hidden data-zh="双声道文件。通话双方各占一侧时，可在本机分别转写，字幕按时间标记 [L] 左、[R] 右。播放仍为原声。切换选项会保留各自的修改，换文件前请下载。">Stereo file. For split calls, transcribe each side locally and get timed [L] and [R] captions. Playback stays in stereo. Switching options keeps each version’s edits until you change files.</p>
       <progress id="progress" max="100" hidden></progress>
       <p id="status" aria-live="polite" role="status"></p>
       <p class="tip" id="notice" data-zh="首次转写需下载约 256 MB 的模型和运行库，建议用电脑和 Wi-Fi。浏览器允许时会缓存模型。">First run downloads about 256 MB for the model and runtime. Use a desktop browser on Wi-Fi. The model is cached when possible.</p>
