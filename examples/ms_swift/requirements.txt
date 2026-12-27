@@ -1,0 +1,6 @@
+# Install torch and torchaudio for the target CPU or GPU first.
+# ms-swift 4.6.2 still imports torch.jit.script, removed in torch 2.16.
+funasr>=1.5
+ms-swift>=4.6.2,<5
+soundfile>=0.12.1
+scipy
