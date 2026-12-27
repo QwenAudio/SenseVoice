@@ -14,6 +14,8 @@ SenseVoiceは、音声認識（ASR）、言語識別（LID）、音声感情認�
 
 [Python と CPU で短い WAV を文字起こしする](#python-cpu)。リポジトリをクローンせずに、任意のフォルダーから実行できます。
 
+[Handy でデスクトップアプリに音声入力する](https://github.com/modelscope/FunASR/blob/main/docs/community_projects.md#handy) · 日本語、中国語（普通話・広東語）、英語、韓国語には **SenseVoice Small**（約 241 MiB）を選びます。
+
 <div align="center">  
 <img src="image/sensevoice2.png">
 </div>

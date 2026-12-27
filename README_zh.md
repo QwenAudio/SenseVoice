@@ -14,6 +14,8 @@ SenseVoice 是具有音频理解能力的音频基础模型，包括语音识别
 
 [用 Python 在 CPU 上转写一段 WAV](#python-cpu)。任意目录都能运行，无需克隆仓库。
 
+[用 Handy 在电脑上听写](https://github.com/modelscope/FunASR/blob/main/docs/community_projects_zh.md#handy) · 选择 **SenseVoice Small**（约 241 MiB），支持普通话、粤语、英语、日语和韩语。
+
 <div align="center">  
 <img src="image/sensevoice2.png">
 </div>
