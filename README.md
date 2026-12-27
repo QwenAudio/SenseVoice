@@ -15,6 +15,8 @@ SenseVoice is a speech foundation model with multiple speech understanding capab
 
 [Transcribe a WAV on CPU with Python](#python-cpu) from any folder. No repository clone required.
 
+[Dictate into a desktop app with Handy](https://github.com/modelscope/FunASR/blob/main/docs/community_projects.md#handy) · Select **SenseVoice Small** (about 241 MiB) for Mandarin, Cantonese, English, Japanese or Korean.
+
 <div align="center">  
 <img src="image/sensevoice2.png">
 </div>
