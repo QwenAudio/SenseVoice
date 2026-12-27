@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -92,6 +93,40 @@ def test_valid_manifest_keeps_aliases_and_unicode_in_json_strings(tmp_path, monk
     result = evaluator.evaluate(path, "test", "cpu")
     assert result["wa"] == result["ua"] == 1.0
     model.return_value.generate.assert_called_once_with(input="one.wav", language="auto", use_itn=True)
+
+
+@pytest.mark.parametrize("alias", [False, True])
+def test_cli_rejects_manifest_as_output_before_inference(tmp_path, monkeypatch, alias):
+    evaluator = load_evaluator()
+    manifest = tmp_path / "input.jsonl"
+    original = b'{"audio":"a.wav","label":"happy"}\n'
+    manifest.write_bytes(original)
+    output = manifest
+    if alias:
+        output = tmp_path / "report.json"
+        output.hardlink_to(manifest)
+    evaluate = Mock(return_value={"records": 1})
+    monkeypatch.setattr(evaluator, "evaluate", evaluate)
+    monkeypatch.setattr(sys, "argv", ["evaluate.py", str(manifest), "--output", str(output)])
+
+    with pytest.raises(SystemExit) as exc:
+        evaluator.main()
+    assert exc.value.code == 2
+    evaluate.assert_not_called()
+    assert manifest.read_bytes() == original
+
+
+def test_cli_updates_a_distinct_report(tmp_path, monkeypatch):
+    evaluator = load_evaluator()
+    manifest = tmp_path / "input.jsonl"
+    manifest.write_text('{"audio":"a.wav","label":"happy"}\n', encoding="utf-8")
+    output = tmp_path / "report.json"
+    output.write_text("old", encoding="utf-8")
+    monkeypatch.setattr(evaluator, "evaluate", Mock(return_value={"records": 1}))
+    monkeypatch.setattr(sys, "argv", ["evaluate.py", str(manifest), "--output", str(output)])
+
+    evaluator.main()
+    assert json.loads(output.read_text(encoding="utf-8")) == {"records": 1}
 
 
 def test_readmes_link_the_ser_reproduction_contract():

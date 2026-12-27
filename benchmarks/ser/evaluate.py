@@ -130,6 +130,9 @@ def main():
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
 
+    if args.output and args.output.exists() and args.output.samefile(args.manifest):
+        parser.error("--output must differ from the input manifest")
+
     result = evaluate(args.manifest, args.model, args.device)
     rendered = json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True)
     if args.output:
