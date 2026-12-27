@@ -5,7 +5,6 @@ from pathlib import Path
 
 import soundfile as sf
 import gradio as gr
-import re
 
 import numpy as np
 import torch
@@ -34,6 +33,7 @@ except Exception:
         trust_remote_code=True,
         disable_update=True,  # Critical! Keep it offline
     )
+
 
 def model_inference(input_wav, language, fs=16000):
 	# task_abbr = {"Speech Recognition": "ASR", "Rich Text Transcription": ("ASR", "AED", "SER")}

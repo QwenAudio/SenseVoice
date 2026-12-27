@@ -6,18 +6,21 @@ from urllib.parse import unquote, urlparse
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_funasr_minimum_version_matches_current_examples():
-    requirements = (ROOT / "requirements.txt").read_text()
-    assert "funasr>=1.3.26" in requirements
-    assert "funasr>=1.1.3" not in requirements
-    assert "funasr>=1.3.23" not in requirements
+def test_funasr_requirement_preserves_webui_word_boundaries():
+    from packaging.requirements import Requirement
+
+    lines = (ROOT / "requirements.txt").read_text().splitlines()
+    req, = [Requirement(line) for line in lines if line.startswith("funasr")]
+    assert "1.4.25" not in req.specifier
+    assert "1.4.26" in req.specifier
+    assert "1.4.30" in req.specifier
 
 
-def test_readmes_explain_the_existing_install_requirement():
+def test_readmes_use_the_shared_requirements_file():
     for readme in ["README.md", "README_zh.md", "README_ja.md"]:
         text = (ROOT / readme).read_text()
-        assert "`funasr>=1.3.26`" in text
-        assert "funasr>=1.3.23" not in text
+        assert "python -m pip install -r requirements.txt" in text
+        assert not re.search(r"`funasr\s*[=<>]", text, re.I)
 
 
 def test_readmes_surface_sensevoice_gguf_edge_path():

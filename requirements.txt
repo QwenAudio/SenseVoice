@@ -6,7 +6,8 @@ soundfile>=0.12.1
 modelscope
 huggingface
 huggingface_hub
-funasr>=1.3.26
+# Preserve word boundaries between English and Korean speech segments in the WebUI.
+funasr>=1.4.26
 numpy
 gradio
 fastapi>=0.111.1

@@ -172,7 +172,7 @@ print(rich_transcription_postprocess(result[0]["text"]))
 python -m pip install -r requirements.txt
 ```
 
-サンプルと話者ダイアライゼーションには `funasr>=1.3.26` が必要です。上のコマンドは不足している依存関係をインストールし、互換性のあるバージョンを維持します。FunASR だけを更新する場合は `python -m pip install -U funasr` を実行してください。
+このコマンドは互換性のある既存のパッケージを維持します。WebUI で英語や韓国語の発話の切れ目に空白が入らない場合は、`python -m pip install -U funasr` を実行して WebUI を再起動してください。
 
 <a name="用法教程"></a>
 # 使用方法 🛠️

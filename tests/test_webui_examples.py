@@ -92,7 +92,14 @@ class WebUIExamplesTest(unittest.TestCase):
         app, _ = self.load(postprocess_utils)
         speech = "<|en|><|NEUTRAL|><|Speech|><|withitn|>"
         music = "<|en|><|NEUTRAL|><|BGM|><|withitn|>"
-        for raw, expected in ((f"{speech}we are done. {speech}next item", "we are done. next item"),
-                              (f"{music} {music}", "🎼")):
-            app["model"].generate = lambda **kwargs: [{"text": raw}]
-            self.assertEqual(app["model_inference"]("call.wav", "auto"), expected)
+        korean = "<|ko|><|NEUTRAL|><|Speech|><|withitn|>"
+        chinese = "<|zh|><|NEUTRAL|><|Speech|><|withitn|>"
+        for raw, expected in (
+            (f"{speech}we are done. {speech}next item", "we are done. next item"),
+            (f"{korean}다음 {korean}문장", "다음 문장"),
+            (f"{chinese}你好 {chinese}世界", "你好世界"),
+            (f"{music} {music}", "🎼"),
+        ):
+            with self.subTest(raw=raw):
+                app["model"].generate = lambda **kwargs: [{"text": raw}]
+                self.assertEqual(app["model_inference"]("call.wav", "auto"), expected)
