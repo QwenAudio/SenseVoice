@@ -391,37 +391,34 @@ to choose a file in your browser.
 
 ## 🐳 Docker Support
 
-SenseVoice can be built and run using Docker to simplify setup, ensure reproducibility, and support both CPU and GPU inference.
+### CPU with Docker Compose
 
-### Build with Docker
+From the repository root, use Docker Compose v2 with `--wait` support.
+This builds [the CPU image](./Dockerfile.cpu) from source on Linux x86-64.
+You only need Docker. The first start downloads SenseVoiceSmall into a
+named volume and may take several minutes.
+
+```bash
+docker compose up --build --wait
+curl -fsS -F 'files=@runtime/llama.cpp/tests/sample.wav' http://127.0.0.1:50000/api/v1/asr
+```
+
+Check that `result[0].clean_text` contains `滨海新区`. To try your own file,
+open [the API docs](http://127.0.0.1:50000/docs). The port is bound to
+localhost. Stop with `docker compose down` to keep the cached model.
+If startup stalls, check `docker compose logs --tail 50 sensevoice` for download errors.
+
+### NVIDIA GPU
+
+Use the CUDA Dockerfile with the NVIDIA container runtime. Stop the CPU
+service first to free port 50000.
+
 ```bash
 docker build -t sensevoice .
+docker run --rm --gpus all -p 127.0.0.1:50000:50000 -v sensevoice-models:/models sensevoice
 ```
 
-> The build workflow also publishes `ghcr.io/qwenaudio/sensevoice`, but the
-> package is currently private and anonymous pulls return HTTP 401. Use the
-> local build above until the [container package](https://github.com/QwenAudio/SenseVoice/pkgs/container/sensevoice)
-> is marked Public.
-
-### Run (GPU – default)
-```bash
-docker run --rm --gpus all -p 50000:50000 -v sensevoice-models:/models sensevoice
-```
-### Run (CPU-only)
-```bash
-docker run --rm -e SENSEVOICE_DEVICE=cpu -p 50000:50000 -v sensevoice-models:/models sensevoice
-```
-
-The container listens on port 50000. After it is healthy, open `http://127.0.0.1:50000/docs`.
-
-### Docker Compose
-Docker Compose builds the same image and keeps the model cache on the `sensevoice-models` volume. The default compose file does not request GPUs, so it starts on CPU hosts. For GPU, use the `docker run --gpus all` command above.
-
-### Start Stack
-```bash
-docker compose up --build
-# CPU is the default. Equivalent: SENSEVOICE_DEVICE=cpu docker compose up --build
-```
+Both paths build locally. The published GitHub container package requires authentication.
 
 ## Finetune
 

@@ -1,0 +1,26 @@
+# CPU-only FastAPI server. The separate Dockerfile uses CUDA.
+FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
+
+LABEL org.opencontainers.image.source="https://github.com/QwenAudio/SenseVoice" \
+      org.opencontainers.image.description="SenseVoiceSmall CPU inference server"
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ffmpeg libsndfile1 libgomp1 && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+# Use the CPU wheel index even on Linux hosts with NVIDIA drivers.
+RUN python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu \
+    torch==2.12.1+cpu torchaudio==2.11.1+cpu && \
+    python -m pip install --no-cache-dir "funasr>=1.3.26" "fastapi>=0.111.1" \
+    "soundfile>=0.12.1" uvicorn python-multipart && \
+    python -m pip check && \
+    python -c "import torch, torchaudio; assert torch.version.cuda is None"
+
+COPY LICENSE api.py model.py ./
+COPY utils/__init__.py utils/ctc_alignment.py utils/device_env.py ./utils/
+
+ENV SENSEVOICE_DEVICE=cpu MODELSCOPE_CACHE=/models PYTHONUNBUFFERED=1
+EXPOSE 50000
+HEALTHCHECK --interval=10s --timeout=5s --start-period=10m --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:50000/', timeout=3)" || exit 1
+CMD ["uvicorn", "api:app", "--host", "0.0.0.0", "--port", "50000"]

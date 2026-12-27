@@ -367,23 +367,32 @@ curl -fsS -F 'files=@runtime/llama.cpp/tests/sample.wav' http://127.0.0.1:50000/
 応答の JSON で `result[0].clean_text` を確認してください。`@` の後のパスを自分の音声ファイルに
 置き換えるか、[ローカルの API ドキュメント](http://127.0.0.1:50000/docs) からファイルを選択できます。
 
-### Docker でビルド
+### Docker Compose で CPU 版を起動する
+
+Linux x86-64 で、`--wait` に対応した Docker Compose v2 を使います。
+リポジトリのルートで次のコマンドを実行すると、[CPU 版](./Dockerfile.cpu)をローカルでビルドできます。
+CUDA やコンテナレジストリへのログインは不要です。初回はモデルを永続ボリュームにダウンロードするため、数分かかることがあります。
+
+```bash
+docker compose up --build --wait
+curl -fsS -F 'files=@runtime/llama.cpp/tests/sample.wav' http://127.0.0.1:50000/api/v1/asr
+```
+
+`result[0].clean_text` に「滨海新区」が含まれることを確認します。
+[ローカルの API 画面](http://127.0.0.1:50000/docs)から自分の音声も試せます。
+ポートはローカルホストでのみ公開されます。`docker compose down` で停止してもモデルは保持されます。
+起動が遅いときは `docker compose logs --tail 50 sensevoice` でログを確認してください。
+
+### NVIDIA GPU 版
+
+CPU 版を停止してポート 50000 を解放し、NVIDIA コンテナランタイムと CUDA 版の Dockerfile を使用します。
 
 ```bash
 docker build -t sensevoice .
+docker run --rm --gpus all -p 127.0.0.1:50000:50000 -v sensevoice-models:/models sensevoice
 ```
 
-> ビルド workflow は `ghcr.io/qwenaudio/sensevoice` も公開しますが、現在この
-> パッケージは private です。匿名 pull は HTTP 401 になるため、[コンテナパッケージ](https://github.com/QwenAudio/SenseVoice/pkgs/container/sensevoice)
-> が Public と表示されるまでは上記のローカルビルドを使用してください。
-
-### 実行（GPU、デフォルト）
-
-```bash
-docker run --rm --gpus all -p 50000:50000 -v sensevoice-models:/models sensevoice
-```
-
-コンテナが healthy になったら `http://127.0.0.1:50000/docs` を開いてください。CPU モードでは `-e SENSEVOICE_DEVICE=cpu` を追加し、`--gpus all` を削除します。
+どちらもローカルビルドです。GitHub コンテナパッケージの取得には認証が必要です。
 
 ## 微調整
 

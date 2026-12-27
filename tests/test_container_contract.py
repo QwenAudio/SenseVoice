@@ -62,7 +62,7 @@ class ContainerContractTest(unittest.TestCase):
     def test_readme_uses_real_service_port_and_no_retired_registry(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
 
-        self.assertIn("-p 50000:50000", readme)
+        self.assertIn("-p 127.0.0.1:50000:50000", readme)
         self.assertNotIn("60001", readme)
         self.assertNotIn(
             "registry.cn-hangzhou.aliyuncs.com/funasr/sensevoice",
@@ -91,27 +91,29 @@ class ContainerContractTest(unittest.TestCase):
                 self.assertIn("http://127.0.0.1:50000/api/v1/asr", guide)
                 self.assertIn("result[0].clean_text", guide)
 
-    def test_verified_docker_run_is_identical_across_docs(self):
+    def test_cpu_quickstart_and_gpu_run_are_identical_across_docs(self):
         gpu = (
-            "docker run --rm --gpus all -p 50000:50000 "
-            "-v sensevoice-models:/models sensevoice"
-        )
-        cpu = (
-            "docker run --rm -e SENSEVOICE_DEVICE=cpu -p 50000:50000 "
+            "docker run --rm --gpus all -p 127.0.0.1:50000:50000 "
             "-v sensevoice-models:/models sensevoice"
         )
         for name in ("README.md", "README_zh.md", "README_ja.md", "CONTRIBUTING.md"):
-            text = (ROOT / name).read_text(encoding="utf-8")
-            self.assertIn(gpu, text, msg=name)
-            if name != "README_ja.md":
-                self.assertIn(cpu, text, msg=name)
+            with self.subTest(name=name):
+                text = (ROOT / name).read_text(encoding="utf-8")
+                self.assertIn("docker compose up --build --wait", text)
+                self.assertIn("docker compose down", text)
+                self.assertIn("files=@runtime/llama.cpp/tests/sample.wav", text)
+                self.assertIn(gpu, text)
 
-    def test_default_compose_starts_without_a_gpu_reservation(self):
+    def test_default_compose_builds_cpu_image_and_keeps_model_cache(self):
         compose = (ROOT / "docker-compose.yaml").read_text(encoding="utf-8")
-
-        self.assertIn("50000:50000", compose)
+        self.assertIn("dockerfile: Dockerfile.cpu", compose)
+        self.assertIn("127.0.0.1:50000:50000", compose)
         self.assertIn("sensevoice-models:/models", compose)
         self.assertNotIn("gpus:", compose)
+        image = (ROOT / "Dockerfile.cpu").read_text(encoding="utf-8")
+        self.assertIn("https://download.pytorch.org/whl/cpu", image)
+        self.assertNotIn("COPY . ", image)
+        self.assertIn("HEALTHCHECK", image)
 
     def test_api_uses_resolved_device_not_raw_auto(self):
         api = (ROOT / "api.py").read_text(encoding="utf-8")

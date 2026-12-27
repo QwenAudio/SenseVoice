@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - Dockerfile
+      - Dockerfile.cpu
       - .dockerignore
       - docker-compose.yaml
       - requirements.txt
@@ -36,6 +37,7 @@ on:
       - "v*"
     paths:
       - Dockerfile
+      - Dockerfile.cpu
       - .dockerignore
       - docker-compose.yaml
       - requirements.txt
@@ -95,6 +97,29 @@ jobs:
         run: |
           python -m pip install numpy==1.26.4 soundfile==0.13.1 fastapi==0.119.1 python-multipart httpx==0.28.1
           python -m unittest tests.test_api_upload -v
+
+  cpu:
+    name: CPU Compose transcription
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the CPU image and check the bundled recording
+        run: |
+          docker compose up --build --wait --wait-timeout 660
+          docker compose exec -T sensevoice python -c "import torch; assert torch.version.cuda is None"
+          curl -fsS --max-time 120 -F 'files=@runtime/llama.cpp/tests/sample.wav' http://127.0.0.1:50000/api/v1/asr |
+            python -c "import json, sys; text = json.load(sys.stdin)['result'][0]['clean_text']; print(text); assert '滨海新区' in text"
+      - name: Show server logs on failure
+        if: failure()
+        run: docker compose logs --tail 80 sensevoice
+      - name: Stop the test service
+        if: always()
+        run: docker compose down
 
   build:
     needs: contract

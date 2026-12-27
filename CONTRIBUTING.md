@@ -146,20 +146,23 @@ The model uses a SANM (Self-Attention with Normalized Memory) encoder architectu
 
 ## Docker
 
-You can also run SenseVoice using Docker:
+Build and test the CPU service from the repository root. Check the sample
+response for `滨海新区` in `result[0].clean_text`, then use `docker compose down`.
+The Compose volume keeps the model between runs.
 
 ```bash
-# Build
-docker build -t sensevoice .
-
-# Run with GPU
-docker run --rm --gpus all -p 50000:50000 -v sensevoice-models:/models sensevoice
-
-# Run on CPU
-docker run --rm -e SENSEVOICE_DEVICE=cpu -p 50000:50000 -v sensevoice-models:/models sensevoice
+docker compose up --build --wait
+curl -fsS -F 'files=@runtime/llama.cpp/tests/sample.wav' http://127.0.0.1:50000/api/v1/asr
 ```
 
-Do not advertise `docker pull` for `ghcr.io/qwenaudio/sensevoice` or the old Aliyun registry while those paths return HTTP 401 for anonymous clients. Port is 50000, not 60001.
+With NVIDIA Container Toolkit, test the CUDA Dockerfile separately.
+
+```bash
+docker build -t sensevoice .
+docker run --rm --gpus all -p 127.0.0.1:50000:50000 -v sensevoice-models:/models sensevoice
+```
+
+Use local builds while anonymous pulls of the GitHub container package return HTTP 401.
 
 ## Questions?
 
