@@ -385,29 +385,32 @@ curl -fsS -F 'files=@runtime/llama.cpp/tests/sample.wav' http://127.0.0.1:50000/
 在返回的 JSON 中查看 `result[0].clean_text`。把 `@` 后的路径换成自己的录音，
 也可以打开[本地 API 文档](http://127.0.0.1:50000/docs)在浏览器中选择文件。
 
-### 使用 Docker 构建
+### 用 Docker Compose 在 CPU 上启动
+
+在仓库根目录执行下面两条命令。适用于 Linux x86-64，需安装支持 `--wait` 的 Docker Compose v2。
+[CPU 镜像](./Dockerfile.cpu)从源码构建，无需 CUDA 或登录容器仓库。
+首次启动会下载 SenseVoiceSmall 到持久卷，可能需要几分钟。
+
+```bash
+docker compose up --build --wait
+curl -fsS -F 'files=@runtime/llama.cpp/tests/sample.wav' http://127.0.0.1:50000/api/v1/asr
+```
+
+用仓库样音测试时，`result[0].clean_text` 应包含“滨海新区”。
+打开[本机接口页面](http://127.0.0.1:50000/docs)可以上传自己的录音。
+服务端口仅绑定本机。运行 `docker compose down` 停止服务，保留已下载的模型。
+启动较慢时，可用 `docker compose logs --tail 50 sensevoice` 查看下载进度和报错。
+
+### 使用 NVIDIA GPU
+
+先停止 CPU 服务，释放 50000 端口。安装 NVIDIA 容器运行时后，使用 CUDA 镜像。
 
 ```bash
 docker build -t sensevoice .
+docker run --rm --gpus all -p 127.0.0.1:50000:50000 -v sensevoice-models:/models sensevoice
 ```
 
-> 构建工作流也会发布 `ghcr.io/qwenaudio/sensevoice`，但该容器包当前为
-> private，匿名拉取会返回 HTTP 401。在[容器包页面](https://github.com/QwenAudio/SenseVoice/pkgs/container/sensevoice)
-> 显示 Public 之前，请使用上面的本地构建。
-
-### 运行（GPU，默认）
-
-```bash
-docker run --rm --gpus all -p 50000:50000 -v sensevoice-models:/models sensevoice
-```
-
-### 运行（仅 CPU）
-
-```bash
-docker run --rm -e SENSEVOICE_DEVICE=cpu -p 50000:50000 -v sensevoice-models:/models sensevoice
-```
-
-容器健康后访问 `http://127.0.0.1:50000/docs`。
+以上两种方式都在本地构建。直接拉取 GitHub 容器包需要认证。
 
 ## 微调
 
