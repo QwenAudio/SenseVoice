@@ -8,6 +8,8 @@ SenseVoiceは、音声認識（ASR）、言語識別（LID）、音声感情認�
 
 **[ブラウザで音声や動画に字幕を付ける](https://funaudiollm-sensevoice-web.static.hf.space/)** · サンプルまたは最長 5 分、最大 32 MB のファイルを選択し、文字を修正して TXT、SRT、WebVTT で保存できます。ファイルは端末内で処理され、初回の文字起こし時に約 256 MB をダウンロードします。[対応形式とセルフホスト手順](./web/README.md)。
 
+**[Windows 10/11 x64 でオフラインで SRT 字幕を作成](https://www.funasr.com/en/deploy/llama-cpp.html#windows-subtitles)**。ZIP のハッシュを確認し、すべて展開して `FunASR.exe` を起動します。WAV、MP3、FLAC をドロップしてください。SenseVoiceSmall を同梱し、Python なしで CPU 上で動作します。
+
 **[同じ言葉、違う声の調子](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=emotion)** · 同じ英文を読んだ 2 つの音声を聞いてみましょう。どちらが楽しそうに聞こえますか？ **Compare both on CPU** を押すと、書き起こしとモデルが予測した感情ラベルを並べて確認できます。インストールも録音のアップロードも不要です。
 
 **CPU で 6 秒の音声を書き起こす。** Linux または Apple シリコン搭載の Mac で [CLI をダウンロード](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6)し、[サンプルを実行](https://www.funasr.com/en/llama-cpp.html#sensevoice-cpu)します。Q8 モデル、音声区間検出モデル、音声ファイルの合計は約 256 MB です。`--srt` を付けると字幕を出力できます。マイクでリアルタイム字幕を試すには、[サーバーをソースからビルド](./runtime/llama.cpp/sensevoice-server/README.md#try-live-captions-on-cpu)してください。
