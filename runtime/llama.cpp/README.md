@@ -54,7 +54,7 @@ and sample in place, this step does not use the network or upload the audio:
 reference F16 model, the [expected line](tests/golden/sensevoice.txt) is:
 
 ```text
-我想问我在滨海新区有房
+我想问我在滨海新区有房。
 ```
 
 For your own authorized short recording, replace `tests/sample.wav` with its

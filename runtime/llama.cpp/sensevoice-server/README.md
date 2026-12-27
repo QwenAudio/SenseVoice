@@ -214,7 +214,7 @@ clip, request a single turn: the server decodes it when the client commits.
 python3 runtime/llama.cpp/tests/stream_client.py 127.0.0.1 8040 runtime/llama.cpp/tests/sample.wav 200 --single-turn
 ```
 
-The reference text for this sample is [我想问我在滨海新区有房](../tests/golden/sensevoice.txt).
+The reference text for this sample is [我想问我在滨海新区有房。](../tests/golden/sensevoice.txt).
 After sending commit, the probe waits up to 90 seconds for a segment
 completion. On success it exits 0 and prints the observed final segments
 together; an explicitly empty transcript may produce no text. A server
