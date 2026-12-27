@@ -26,11 +26,12 @@ class WebUIExamplesTest(unittest.TestCase):
         self.local.mkdir()
         (self.snapshot / "example").mkdir(parents=True)
 
-    def load(self):
+    def load(self, postprocess=None):
         model = SimpleNamespace(model_path=str(self.snapshot))
         gradio = MagicMock()
         modules = {
             "funasr": SimpleNamespace(AutoModel=lambda **kwargs: model),
+            "funasr.utils.postprocess_utils": postprocess or MagicMock(),
             "gradio": gradio,
             "torch": MagicMock(),
             "torchaudio": MagicMock(),
@@ -84,3 +85,14 @@ class WebUIExamplesTest(unittest.TestCase):
         gradio.Examples.assert_not_called()
         gradio.Audio.assert_called_once()
         gradio.Blocks.return_value.__enter__.return_value.launch.assert_called_once()
+
+    def test_transcript_keeps_words_apart_and_survives_music_only_segments(self):
+        from funasr.utils import postprocess_utils
+
+        app, _ = self.load(postprocess_utils)
+        speech = "<|en|><|NEUTRAL|><|Speech|><|withitn|>"
+        music = "<|en|><|NEUTRAL|><|BGM|><|withitn|>"
+        for raw, expected in ((f"{speech}we are done. {speech}next item", "we are done. next item"),
+                              (f"{music} {music}", "🎼")):
+            app["model"].generate = lambda **kwargs: [{"text": raw}]
+            self.assertEqual(app["model_inference"]("call.wav", "auto"), expected)
