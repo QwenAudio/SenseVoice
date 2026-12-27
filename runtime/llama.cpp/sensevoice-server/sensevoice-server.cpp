@@ -34,6 +34,7 @@ static time_t g_ws_idle_timeout_s = 60;
 #define FUNASR_AUDIO_IMPLEMENTATION
 #include "funasr_audio.h"
 #include "funasr_vad.h"
+#include "funasr_embed.h"
 #include "httplib.h"
 #include "server_utils.h"
 
@@ -206,8 +207,8 @@ struct SenseVoice {
         for(int i=0;i<gguf_get_n_tensors(gg);i++){const char*nm=gguf_get_tensor_name(gg,i);m.t[nm]=ggml_get_tensor(m.ctx_w,nm);}
         gguf_free(gg);
         emb_qtok.resize((size_t)nq*F);
-        if(nq>0){ const float*emb=(const float*)m.g("embed.weight")->data;
-            for(int i=0;i<nq;i++) memcpy(emb_qtok.data()+(size_t)i*F, emb+(size_t)qtok[i]*F, (size_t)F*sizeof(float)); }
+        if(nq>0){ const std::vector<float> emb=funasr_embed_f32(m.g("embed.weight"));
+            for(int i=0;i<nq;i++) memcpy(emb_qtok.data()+(size_t)i*F, emb.data()+(size_t)qtok[i]*F, (size_t)F*sizeof(float)); }
         V=m.c.vocab; emit_ids = vocab.empty();
         return V>0 && m.ctx_w!=nullptr;
     }

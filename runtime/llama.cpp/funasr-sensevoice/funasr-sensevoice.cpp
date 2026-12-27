@@ -24,6 +24,7 @@ static const float LN_EPS = 1e-5f;
 #define FUNASR_AUDIO_IMPLEMENTATION
 #include "funasr_audio.h"
 #include "funasr_vad.h"     // built-in FSMN-VAD front end (--vad segmentation)
+#include "funasr_embed.h"
 #include <utility>
 static const int FS=16000,WINLEN=400,SHIFT=160,NFFT=512,NMEL=80,LFR_M=7,LFR_N=6;
 static const float PREEMPH=0.97f,LOWF=20.0f,HIGHF=8000.0f;
@@ -133,7 +134,7 @@ int main(int argc,char**argv){
   // NOTE: SenseVoiceSmall inference() feeds the RAW log-mel fbank to the encoder;
   // it does NOT apply am.mvn CMVN (that path is unused at inference). Applying it
   // makes the encoder predict <|nospeech|>. So no CMVN here.
-  float*emb=(float*)m.g("embed.weight")->data;   // [16, 560] row-major
+  const std::vector<float> emb=funasr_embed_f32(m.g("embed.weight"));   // [16, 560] row-major
   // Run encoder+CTC on one fbank window [T,F]; prints greedy-CTC token IDs (no newline).
   auto run_seg=[&](const std::vector<float>& fb,int T){
     int N=nq+T; std::vector<float> inp((size_t)N*F);

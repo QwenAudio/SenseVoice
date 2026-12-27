@@ -57,3 +57,8 @@ target_include_directories(vad-frontend-test PRIVATE ${FUNASR_COMMON})
 target_link_libraries(vad-frontend-test PRIVATE ggml Threads::Threads)
 set_target_properties(vad-frontend-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
 add_test(NAME vad-frontend COMMAND vad-frontend-test)
+
+add_executable(query-embed-test tests/query_embed_test.cpp)
+target_link_libraries(query-embed-test PRIVATE ggml Threads::Threads)
+set_target_properties(query-embed-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
+add_test(NAME query-embed COMMAND query-embed-test $<TARGET_FILE:llama-funasr-sensevoice>)
