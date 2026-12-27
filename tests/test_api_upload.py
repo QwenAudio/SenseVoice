@@ -96,6 +96,29 @@ class AudioUploadTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         torch.testing.assert_close(self.model.inference.call_args.kwargs["data_in"][0], audio[0])
 
+    def test_nonfinite_float_wav_rejects_the_batch_before_inference(self):
+        good = encode(torch.zeros(320), 16000)
+        for sample in (float("nan"), float("inf"), -float("inf")):
+            with self.subTest(sample=sample):
+                stereo = torch.zeros(320, 2)
+                stereo[100, 1] = sample
+                buf = BytesIO()
+                sf.write(buf, stereo.numpy(), 8000, format="WAV", subtype="FLOAT")
+                with patch.object(torchaudio, "load", side_effect=ImportError):
+                    response = self.client.post("/api/v1/asr", files=[
+                        ("files", ("good.wav", good)),
+                        ("files", ("invalid.wav", buf.getvalue())),
+                    ])
+                self.assertEqual(response.status_code, 400)
+                self.model.inference.assert_not_called()
+
+    def test_nonfinite_torchaudio_result_is_rejected(self):
+        audio = torch.tensor([[0.0, float("nan")]])
+        with patch.object(torchaudio, "load", return_value=(audio, 16000)):
+            response = self.client.post("/api/v1/asr", files={"files": ("bad.wav", b"audio")})
+        self.assertEqual(response.status_code, 400)
+        self.model.inference.assert_not_called()
+
     def test_invalid_audio_never_reaches_inference(self):
         for payload in (b"", b"not an audio file", encode(torch.empty(0), 16000)):
             with self.subTest(size=len(payload)), patch.dict(sys.modules, {"torchcodec.decoders": None}):
