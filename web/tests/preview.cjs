@@ -44,8 +44,28 @@ async function check(browser) {
   assert.ok(await page.isHidden('#result'));
   assert.ok(await page.isHidden('#video-info'));
   assert.ok(await page.isVisible('#status.error'));
+  await page.context().setOffline(false);
+  await page.goto(base + '/?demo=stereo&lang=zh');
+  await page.waitForSelector('#result:visible');
+  assert.equal(await page.inputValue('#channel'), 'both');
+  assert.equal(await page.getAttribute('#download-example', 'download'), 'alternating.wav');
+  assert.ok(requests.some(url => url.endsWith('/example/alternating.wav')));
+  assert.ok(requests.every(url => !url.includes('/assets/') && !url.endsWith('worker.mjs')));
+  await page.context().setOffline(true);
+  await page.click('#edit');
+  assert.ok(await page.isDisabled('#channel'));
+  await page.locator('textarea').nth(1).fill('Right side');
+  await page.click('#apply');
+  await page.selectOption('#channel', 'left');
+  assert.ok(await page.isHidden('#result'));
+  await page.selectOption('#channel', 'both');
+  await page.click('#locale');
+  assert.equal(await page.locator('.cue span').nth(1).textContent(), '[R] Right side');
+  const [file] = await Promise.all([page.waitForEvent('download'), page.click('#srt')]);
+  assert.equal(file.suggestedFilename(), 'alternating-both.srt');
+  assert.ok((await fs.readFile(await file.path(), 'utf8')).includes('[R] Right side'));
   assert.deepEqual(errors, []);
-  console.log('Saved video preview, offline edits, exports and file switch passed.');
+  console.log('Video and stereo previews, offline edits, exports and file switch passed.');
 }
 
 (async () => {

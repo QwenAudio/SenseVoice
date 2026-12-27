@@ -45,7 +45,11 @@ label{display:grid;font-weight:600;font-size:.85rem;gap:5px;flex:2}
 select,.primary{height:49px;font-size:1rem}
 select{font-weight:450;width:100%}
 .primary{background:#176954;justify-content:space-between;flex:3;padding:0 20px;color:#fff}
-#notice{margin-top:13px}
+#channel-info,#notice{margin-top:13px}
+@media(min-width:601px){
+  #channel-picker{min-width:165px}
+  #channel-picker:not([hidden])+label{min-width:142px}
+}
 #status:not(:empty),#copied:not(:empty){margin-top:12px;font-weight:600;color:#146549}
 #status.error{color:#a22918}
 progress{display:block;accent-color:#257759;width:100%;height:10px;margin-top:18px}

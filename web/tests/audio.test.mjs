@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RATE, MAX_SECONDS, audible, chunks } from '../audio.mjs';
+import { RATE, MAX_SECONDS, audioTracks, audible, chunks } from '../audio.mjs';
 
 test('cuts at a pause and never skips or repeats samples', () => {
   const pcm = new Float32Array(32 * RATE).fill(0.3);
@@ -33,4 +33,20 @@ test('skip digital silence but retain audio near the end', () => {
   assert.equal(audible(pcm), false);
   pcm.fill(0.05, pcm.length - 50);
   assert.equal(audible(pcm), true);
+});
+
+test('only stereo offers isolated tracks, even if the mix cancels to silence', () => {
+  const left = new Float32Array([0.5, -0.25]);
+  const right = new Float32Array([-0.5, 0.25]);
+  const blank = new Float32Array(2);
+  const tracks = (...samples) => audioTracks({
+    length: 2, numberOfChannels: samples.length, getChannelData: i => samples[i],
+  });
+  assert.deepEqual(tracks(left), { mix: left });
+  assert.deepEqual(Object.keys(tracks(left, right, blank)), ['mix']);
+  assert.deepEqual(tracks(left, right), { mix: blank, left, right });
+  const call = tracks(left, blank);
+  assert.equal(audible(call.right), false);
+  assert.equal(audible(call.left), true);
+  assert.deepEqual(call.mix, new Float32Array([0.25, -0.125]));
 });

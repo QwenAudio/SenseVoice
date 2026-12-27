@@ -8,6 +8,16 @@
 
 Play the clip, select **Edit text**, change a line and choose **Apply edits**. Save **SRT** and **Download video** to get a matching pair for [cutting by caption in FunClip](https://github.com/modelscope/FunClip/blob/main/docs/chapters/README.md#cut-by-srt). The preview shows saved results. Select **Run model on video** to transcribe it again on your device. Save your edits first.
 
+## Transcribe the two sides of a call
+
+[Try the 8 kHz stereo example](https://funaudiollm-sensevoice-web.static.hf.space/?demo=stereo) · [试改双声道字幕](https://funaudiollm-sensevoice-web.static.hf.space/?demo=stereo&lang=zh)
+
+Play the sample and follow the three lines marked `[L]`, `[R]`, `[L]`. One voice alternates between channels so you can check the timing. The preview uses saved captions. **Run model on WAV** repeats the transcription locally.
+
+For a call recorded with one person on each side, open the file and choose **Channels → Both separately**. Select **Transcribe** to process the two channels in turn. TXT, SRT and VTT keep the labels in time order, including overlapping speech. To check a quiet reply, try **Left only** or **Right only**. Playback always uses the original recording. You can switch modes without losing applied edits. Save before rerunning a mode or opening another file.
+
+The selector appears only for two-channel files. Leave **Mix** selected for ordinary stereo audio. L and R indicate recording channels. If the voices share a channel, this option cannot separate them.
+
 ## Transcribe a recording
 
 1. Select **Transcribe sample**. The Mandarin recording should read “我想问我在滨海新区有房。” Click a time to play that line again.
@@ -22,7 +32,7 @@ Use clips from 0.25 seconds to 5 minutes, up to 32 MB. WAV and MP3 are good star
 - The first transcription downloads about 256 MB of public files. A recent desktop browser with WebAssembly SIMD and enough free memory is recommended. No GPU or account is required.
 - The app reads the selected file in memory. It sends no audio, filenames or transcripts to a server. The host and its CDN serve public assets. The app checks the SHA-256 digest of the model and caches it when browser storage allows.
 - Keep this tab open after the first successful transcription to process more files offline. Reloading can require a connection. To remove the cached model, clear site data in your browser.
-- A worker runs the [quantized model](https://modelscope.cn/models/iic/SenseVoiceSmall-onnx) with ONNX Runtime Web on one CPU thread. Web Audio resamples the recording to 16 kHz mono. Longer clips are split near lower-energy regions into windows up to 25 seconds.
+- A worker runs the [quantized model](https://modelscope.cn/models/iic/SenseVoiceSmall-onnx) with ONNX Runtime Web on one CPU thread. Web Audio resamples the recording to 16 kHz. The default mixes all channels to mono. Separate transcription runs the same model once for each channel. Longer clips are split near lower-energy regions into windows up to 25 seconds.
 - Subtitle times are estimates based on CTC frames spaced 60 ms apart. Review cue boundaries, especially around pauses and split points. Emotion and event labels are predictions. This demo does not assign speaker IDs.
 
 ## Run a local copy
@@ -63,3 +73,5 @@ The preview test works without model assets. To check video transcription and th
 ## Sample credits
 
 The [FunClip sample](https://github.com/modelscope/FunClip/blob/main/docs/chapters/README.md#sample-credits--样片来源) uses Mandarin speech from [FLEURS](https://huggingface.co/datasets/google/fleurs) by Google and the FLEURS authors. FunClip trimmed the recording, adjusted pauses and added bilingual cards and a waveform. We kept the MP4, made a WebM copy and generated captions for each encoding with SenseVoice Web. The two clips and saved captions are available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+We also made an 8 kHz stereo WAV from the audio in that clip, adjusted its level and placed successive phrases on the left, right and left channels. The [WAV](./example/alternating.wav) and its saved captions are available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

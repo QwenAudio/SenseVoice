@@ -13,6 +13,7 @@ import tempfile
 from urllib.request import urlopen
 
 WEB = Path(__file__).resolve().parent
+STEREO_SHA256 = "5b29f621e0e7fe5c1cfb7bdb385f50df4e8f874391057f24d1e8c651f579e1c9"
 REVISION = "4e95991ddb34c70e9b94f026d62ac82a9d941ae1"
 MODEL_URL = f"https://modelscope.cn/models/iic/SenseVoiceSmall-onnx/resolve/{REVISION}/"
 MODEL_HASHES = {
@@ -73,6 +74,10 @@ def unpack_runtime(archive, output):
 
 
 def build(assets, model_dir=None, ort_tgz=None, ort_notices_dir=None):
+    # The saved stereo captions in example.mjs depend on this precise recording.
+    stereo = WEB / "example" / "alternating.wav"
+    if hashlib.sha256(stereo.read_bytes()).hexdigest() != STEREO_SHA256:
+        raise ValueError(f"sha256 checksum mismatch for {stereo.name}")
     # Verify every input in a staging directory before replacing any working file.
     with tempfile.TemporaryDirectory(dir=assets.parent) as temp:
         staging = Path(temp)

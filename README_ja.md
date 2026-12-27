@@ -4,7 +4,7 @@
 
 SenseVoiceは、音声認識（ASR）、言語識別（LID）、音声感情認識（SER）、および音響イベント分類（AEC）または音響イベント検出（AED）を含む音声理解能力を備えた音声基盤モデルです。本プロジェクトでは、SenseVoiceモデルの紹介と、複数のタスクテストセットでのベンチマーク、およびモデルの体験に必要な環境のインストールと推論方法を提供します。
 
-[9 秒の動画で保存済みの字幕を編集](https://funaudiollm-sensevoice-web.static.hf.space/?demo=video) · モデルのダウンロードは不要です。動画を再生し、字幕を修正して保存できます。
+[9 秒の動画で保存済みの字幕を編集](https://funaudiollm-sensevoice-web.static.hf.space/?demo=video) · [左右のチャンネル別に字幕を編集](https://funaudiollm-sensevoice-web.static.hf.space/?demo=stereo) · どちらも保存済みの字幕を使うので、モデルのダウンロードは不要です。
 
 **[ブラウザで音声や動画に字幕を付ける](https://funaudiollm-sensevoice-web.static.hf.space/)** · サンプルまたは最長 5 分、最大 32 MB のファイルを選択し、文字を修正して TXT、SRT、WebVTT で保存できます。ファイルは端末内で処理され、初回の文字起こし時に約 256 MB をダウンロードします。[対応形式とセルフホスト手順](./web/README.md)。
 

@@ -14,6 +14,24 @@ const formats = [
   },
 ];
 
+// The same recording, with successive phrases on the left, right and left.
+// Saved from the two separate model runs on the 8 kHz stereo WAV.
+export async function loadStereo(decode) {
+  const response = await fetch('./example/alternating.wav');
+  if (!response.ok) throw new Error('Stereo sample unavailable');
+  const blob = await response.blob();
+  const decoded = await decode(blob);
+  if (decoded.numberOfChannels !== 2) throw new Error('Stereo audio required');
+  const parts = [
+    ['L', 420, 2160, lines[0]],
+    ['R', 3240, 5040, '这是一个篇章的结束。'],
+    ['L', 6300, 8810, lines[2]],
+  ].map(([channel, from, to, text]) => ({
+    channel, text, cues: [{ start: from / 1000, end: to / 1000, text }],
+  }));
+  return { name: 'alternating.wav', blob, decoded, parts };
+}
+
 export async function loadPreview(video, decode) {
   for (const { name, type, times } of formats) {
     if (!video.canPlayType(type)) continue;

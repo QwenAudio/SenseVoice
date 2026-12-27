@@ -5,7 +5,7 @@
 
 SenseVoice is a speech foundation model with multiple speech understanding capabilities, including automatic speech recognition (ASR),  spoken language identification (LID), speech emotion recognition (SER), and audio event detection (AED). 
 
-[Edit saved captions on a 9-second video](https://funaudiollm-sensevoice-web.static.hf.space/?demo=video) · No model download. Play the clip, edit a line and save the subtitles.
+[Edit saved captions on a 9-second video](https://funaudiollm-sensevoice-web.static.hf.space/?demo=video) · [Edit a stereo transcript with left and right labels](https://funaudiollm-sensevoice-web.static.hf.space/?demo=stereo) · Both previews use saved captions. No model download.
 
 **[Caption audio and video in your browser](https://funaudiollm-sensevoice-web.static.hf.space/)** · Try the sample or drop a clip (up to 5 minutes and 32 MB). Correct the text and save TXT, SRT or WebVTT. Files stay on your device. The first transcription downloads about 256 MB. [Formats and self-hosting](./web/README.md).
 

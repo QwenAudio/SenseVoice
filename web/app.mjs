@@ -1,6 +1,6 @@
-import { MAX_SECONDS, RATE } from './audio.mjs';
-import { loadPreview } from './example.mjs';
-import { applyEdits, toSrt, toVtt, vttText } from './decode.mjs';
+import { audioTracks, MAX_SECONDS, RATE } from './audio.mjs';
+import { loadPreview, loadStereo } from './example.mjs';
+import { applyEdits, mergeChannels, toSrt, toVtt, vttText } from './decode.mjs';
 
 const $ = id => document.getElementById(id);
 const audio = $('audio');
@@ -18,7 +18,11 @@ const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStar
 let source = null;
 let sample;
 let saved = false;
+let stereoDemo = false;
 let buffer = null;
+let tracks;
+let channel = 'mix';
+const versions = new Map();
 let worker, parts, busy = false, revision = 0;
 let selectedName = '';
 let status = '';
@@ -68,17 +72,13 @@ function setPreview(active) {
   // Keep the optional inference controls after the saved captions in tab order.
   if (active) $('result').after($('inference'));
   else $('drop').append($('inference'));
-  for (const id of ['headline', 'subtitle']) {
-    const element = $(id);
-    element.textContent = t(en.get(element), element.dataset.zh);
-  }
 }
 
 function update(next = status, value = 0) {
   status = next;
   percent = value;
   const messages = {
-    preview: t('Cannot open the video preview. Try the audio sample or choose your own clip.', '无法打开视频样片。请试用录音示例或选择自己的文件。'),
+    preview: t('Cannot open the preview. Try the audio sample or choose your own clip.', '无法打开样例。请试用录音示例或选择自己的文件。'),
     read: t('Reading audio…', '正在读取录音…'),
     invalid: t('Cannot decode this recording. Try a WAV or MP3 file.', '无法解码，请试用 WAV 或 MP3 文件。'),
     video: t('Cannot read the audio track. Try a video with sound in another browser, or choose a WAV or MP3.', '无法读取音轨，请确认视频有声音，换浏览器重试，或选择 WAV、MP3 文件。'),
@@ -88,6 +88,8 @@ function update(next = status, value = 0) {
     starting: t('Starting the local model…', '正在启动本地模型…'),
     run: t('Transcribing on this device…', '正在本机转写…'),
     none: t('No speech detected. Try another recording.', '没有识别到语音，请换一段录音。'),
+    left: t('No speech on the left. Try the right channel.', '左声道未识别到语音，请试试右声道。'),
+    right: t('No speech on the right. Try the left channel.', '右声道未识别到语音，请试试左声道。'),
     cancelled: t('Transcription stopped.', '已停止转写。'),
     insecure: t('Open this page over HTTPS or on localhost before transcribing.', '请通过 HTTPS 或 localhost 打开本页后再转写。'),
     engine: t('Could not load the model. Check your connection and retry in a recent desktop browser.', '模型未能加载，请检查网络后用新版桌面浏览器重试。'),
@@ -106,18 +108,32 @@ function update(next = status, value = 0) {
   $('sample').hidden = !selectedName;
   $('preview').disabled = busy || !!draft;
   $('preview').hidden = saved;
-  $('video-info').hidden = !saved;
-  $('formats').hidden = saved;
-  if (saved) {
+  $('video-info').hidden = !saved && !stereoDemo;
+  $('formats').hidden = saved || stereoDemo;
+  $('cut-video').hidden = stereoDemo;
+  $('download-example').textContent = stereoDemo ? t('Download WAV', '下载 WAV') : t('Download video', '下载样片');
+  if (stereoDemo) {
+    $('headline').textContent = t('Transcribe a split call.', '分声道转写通话录音');
+    $('subtitle').textContent = t('This 8 kHz example alternates one voice between left [L] and right [R]. Edit the saved captions without a model download, or choose your own stereo file.', '这段 8 kHz 样例将同一个人的语音交替放在左 [L]、右 [R] 声道。可直接修改预存字幕，无需下载模型。也可选择自己的双声道录音。');
+  } else if (saved) {
     $('headline').textContent = t('Edit video captions.', '校对视频字幕');
     $('subtitle').textContent = t('Play the clip, correct a line and save the subtitles. This preview uses saved results and skips the model download.', '播放样片、修改文字、导出字幕。预览使用已保存的识别结果，无需下载模型。');
+  } else {
+    for (const id of ['headline', 'subtitle']) {
+      const element = $(id);
+      element.textContent = t(en.get(element), element.dataset.zh);
+    }
   }
   $('title').textContent = saved ? t('Saved captions', '预存字幕') : t('Transcript', '转写结果');
   $('locale').textContent = t('中文', 'English');
   $('locale').lang = t('zh', 'en');
   $('language').disabled = busy;
+  $('channel-picker').hidden = $('channel-info').hidden = !tracks?.left;
+  $('channel').disabled = busy || !!draft;
+  if (tracks?.left) $('title').textContent += ' · ' + $('channel').selectedOptions[0].textContent;
   $('name').textContent = selectedName || t('Mandarin sample', '普通话示例');
   $('run-label').textContent = busy ? t('Stop', '停止')
+    : saved && stereoDemo ? t('Run model on WAV', '用模型重新转写')
     : saved ? t('Run model on video', '用模型重新转写')
     : selectedName ? t('Transcribe', '开始转写') : t('Transcribe sample', '转写示例');
   $('play').disabled = $('seek').disabled = !buffer;
@@ -157,7 +173,7 @@ async function decode(blob) {
   return new OfflineAudioContext(1, 1, RATE).decodeAudioData(bytes);
 }
 
-async function select(file, preview = false) {
+async function select(file, preview = '') {
   if (busy || draft) return;
   const mine = ++revision;
   player.pause();
@@ -168,13 +184,16 @@ async function select(file, preview = false) {
   player.load();
   if (source) URL.revokeObjectURL(source);
   source = null;
+  stereoDemo = false;
   setPreview(false);
   $('download-example').removeAttribute('href');
   selectedName = preview ? 'FunClip' : file?.name || '';
-  const isVideo = preview || file && (file.type.startsWith('video/') ||
+  const isVideo = preview === 'video' || file && (file.type.startsWith('video/') ||
     (!file.type && /\.(mp4|webm|mov)$/i.test(file.name)));
   player = isVideo ? video : audio;
-  parts = buffer = null;
+  versions.clear();
+  channel = $('channel').value = 'mix';
+  tracks = parts = buffer = null;
   $('result').hidden = true;
   $('lines').replaceChildren();
   update('read');
@@ -186,18 +205,17 @@ async function select(file, preview = false) {
       sample = await response.blob();
     }
     // decodeAudioData consumes its input, so keep the sample Blob for offline replay.
-    const example = preview ? await loadPreview(video, decode) : null;
+    const example = preview === 'stereo' ? await loadStereo(decode)
+      : preview === 'video' ? await loadPreview(video, decode) : null;
     if (mine !== revision) return;
     const blob = example?.blob || file || sample;
     const decoded = example?.decoded || await decode(blob);
     if (mine !== revision) return;
     if (decoded.duration < 0.25 || decoded.duration > MAX_SECONDS) return update('limit');
-    const mono = new Float32Array(decoded.length);
-    for (let c = 0; c < decoded.numberOfChannels; c++) {
-      const samples = decoded.getChannelData(c);
-      for (let i = 0; i < mono.length; i++) mono[i] += samples[i] / decoded.numberOfChannels;
-    }
-    buffer = mono;
+    const decodedTracks = audioTracks(decoded);
+    buffer = decodedTracks.mix;
+    stereoDemo = preview === 'stereo';
+    if (file || stereoDemo) tracks = decodedTracks;
     source = URL.createObjectURL(blob);
     player.src = source;
     video.hidden = !isVideo;
@@ -208,6 +226,10 @@ async function select(file, preview = false) {
       $('download-example').href = source;
       $('download-example').download = selectedName;
       parts = example.parts;
+      if (stereoDemo) {
+        channel = $('channel').value = 'both';
+        versions.set(channel, parts);
+      }
       showResult(false);
     }
     update('');
@@ -216,15 +238,17 @@ async function select(file, preview = false) {
   }
 }
 
-const cues = () => parts.flatMap(p => p.cues);
-const text = () => parts.map(p => p.text).filter(Boolean).join('\n');
+const label = p => p.channel ? '[' + p.channel + '] ' : '';
+const cues = () => parts.flatMap(p => p.channel
+  ? [{ ...p.cues[0], text: label(p) + p.text }] : p.cues);
+const text = () => parts.filter(p => p.text).map(p => label(p) + p.text).join('\n');
 
 function showResult(scroll) {
   $('lines').replaceChildren();
   $('tags').replaceChildren();
   $('copied').textContent = '';
   $('result').hidden = !text();
-  if (!text()) return update('none');
+  if (!text()) return update(channel === 'left' || channel === 'right' ? channel : 'none');
   const labels = {
     zh: t('Mandarin','普通话'), yue: t('Cantonese','粤语'), en: t('English','英语'),
     ja: t('Japanese','日语'), ko: t('Korean','韩语'), Speech: t('Speech','语音'),
@@ -255,6 +279,7 @@ function showResult(scroll) {
     const words = document.createElement(draft ? 'textarea' : 'span');
     words.dir = 'auto';
     if (draft) {
+      if (channel === 'both') link.textContent += ' · ' + parts[index].channel;
       words.rows = 2;
       words.value = draft[index];
       words.ariaLabel = t('Caption ', '字幕 ') + (index + 1);
@@ -280,6 +305,10 @@ function stop(message) {
   worker?.terminate();
   worker = null;
   busy = ready = false;
+  if (tracks?.left && versions.has(channel)) {
+    parts = versions.get(channel);
+    showResult(false);
+  }
   update(message);
 }
 
@@ -296,19 +325,37 @@ function transcribe() {
   update(ready ? 'run' : 'download');
   try {
     worker ??= new Worker(new URL('./worker.mjs', import.meta.url), { type: 'module' });
+    // Reuse one session. Transfer one copy at a time so the original channels
+    // remain available for replays and subsequent transcriptions.
+    let left;
+    const send = samples => {
+      try {
+        const pcm = samples.slice();
+        worker.postMessage({
+          pcm, language: Number($('language').value), splitChannel: channel !== 'mix',
+        }, [pcm.buffer]);
+      } catch { stop('engine'); }
+    };
     worker.onerror = () => stop('engine');
     worker.onmessage = ({ data }) => {
       if (data.type === 'error') return stop(data.stage === 'load' ? 'engine' : 'inference');
       if (data.type === 'load') return update(data.cached ? 'load' : 'download', data.percent);
-      if (data.type === 'run') ready = true;
+      if (data.type === 'run') {
+        ready = true;
+        if (channel === 'both') return update('run', (left ? 50 : 0) + Math.floor(data.percent / 2));
+      }
       if (data.type !== 'done') return update(data.type, data.percent);
+      if (channel === 'both' && !left) {
+        left = data.parts;
+        return send(tracks.right);
+      }
       busy = false;
-      parts = data.parts;
+      parts = left ? mergeChannels(left, data.parts) : data.parts;
+      if (tracks?.left) versions.set(channel, parts);
       update('');
       showResult(true);
     };
-    const pcm = buffer.slice();
-    worker.postMessage({ pcm, language: Number($('language').value) }, [pcm.buffer]);
+    send(channel === 'mix' ? buffer : channel === 'both' ? tracks.left : tracks[channel]);
   } catch { stop('engine'); }
 }
 
@@ -318,7 +365,8 @@ function save(kind) {
   const blob = new Blob([value], { type: type + ';charset=utf-8' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
-  link.download = (selectedName.replace(/\.[^.]+$/, '') || 'sensevoice') + '.' + kind;
+  const suffix = channel === 'mix' ? '' : '-' + channel;
+  link.download = (selectedName.replace(/\.[^.]+$/, '') || 'sensevoice') + suffix + '.' + kind;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 15000);
 }
@@ -342,16 +390,28 @@ video.addEventListener('loadedmetadata', () => {
   playState();
 });
 $('locale').onclick = () => { isZh = !isZh; translate(); };
+$('channel').onchange = () => {
+  setPreview(false);
+  channel = $('channel').value;
+  parts = versions.get(channel);
+  syncCaptions([]);
+  $('result').hidden = true;
+  update('');
+  if (parts) showResult(false);
+};
 $('run').onclick = transcribe;
 for (const kind of ['txt', 'srt', 'vtt']) $(kind).onclick = () => save(kind);
 $('edit').onclick = () => {
-  draft = cues().map(cue => cue.text);
+  draft = parts.flatMap(p => p.cues.map(cue => cue.text));
   update();
   showResult(false);
   $('lines').querySelector('textarea')?.focus();
 };
 $('cancel').onclick = $('apply').onclick = event => {
-  if (event.currentTarget.id === 'apply') parts = applyEdits(parts, draft);
+  if (event.currentTarget.id === 'apply') {
+    parts = applyEdits(parts, draft);
+    if (tracks?.left) versions.set(channel, parts);
+  }
   draft = null;
   update();
   showResult(false);
@@ -381,7 +441,7 @@ $('file').onchange = e => {
   e.target.value = '';
 };
 $('sample').onclick = () => select(null);
-$('preview').onclick = () => select(null, true);
+$('preview').onclick = () => select(null, 'video');
 for (const event of ['dragover','drop']) window.addEventListener(event, e => e.preventDefault());
 $('drop').ondragover = () => { if (!busy && !draft) $('drop').classList.add('hover'); };
 $('drop').ondragleave = () => $('drop').classList.remove('hover');
@@ -391,4 +451,5 @@ $('drop').ondrop = e => {
   if (file) select(file);
 };
 translate();
-select(null, new URLSearchParams(location.search).get('demo') === 'video');
+const demo = new URLSearchParams(location.search).get('demo');
+select(null, demo === 'video' || demo === 'stereo' ? demo : '');

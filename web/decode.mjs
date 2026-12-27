@@ -13,7 +13,7 @@ function winner(logits, offset, width) {
   return best;
 }
 
-function subtitles(pieces, duration) {
+function subtitles(pieces, duration, splitChannel) {
   const cues = [];
   let start = 0;
   let last = 0;
@@ -37,6 +37,13 @@ function subtitles(pieces, duration) {
       finish(time / 1000);
       line = '';
     }
+    // A trailing period can peak at the very end of a long silent channel.
+    // Keep it with its words without stretching their caption across the gap.
+    if (splitChannel && line && time - last >= 1500 &&
+        closing.test(text.trim()) && /^\p{P}+$/u.test(text.trim())) {
+      line += text;
+      continue;
+    }
     if (!line) start = time;
     line += line ? text : text.trimStart();
     last = time;
@@ -46,7 +53,7 @@ function subtitles(pieces, duration) {
 }
 
 /** Decode a single [1, T, vocabulary] tensor, ignoring padding past length. */
-export function decode(logits, length, tokens, duration) {
+export function decode(logits, length, tokens, duration, splitChannel = false) {
   const width = tokens.length;
   if (!width || logits.length % width || !Number.isInteger(length) ||
       length < 0 || length > logits.length / width) {
@@ -89,8 +96,20 @@ export function decode(logits, length, tokens, duration) {
   return {
     text: pieces.map(piece => piece.text).join(''),
     language, emotion, event,
-    cues: subtitles(pieces, duration),
+    cues: subtitles(pieces, duration, splitChannel),
   };
+}
+
+// Preserve each channel’s timestamps, including overlapping speech. Keep the
+// channel outside editable text so corrections cannot drop a line’s label.
+export function mergeChannels(left, right) {
+  function rows(parts, channel) {
+    return parts.flatMap(part => part.cues.map(cue => ({
+      ...part, channel, text: cue.text, cues: [cue],
+    })));
+  }
+  return [...rows(left, 'L'), ...rows(right, 'R')]
+    .sort((a, b) => a.cues[0].start - b.cues[0].start);
 }
 
 function clock(seconds) {
