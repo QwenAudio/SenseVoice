@@ -109,6 +109,10 @@ class ContainerContractTest(unittest.TestCase):
         self.assertIn("dockerfile: Dockerfile.cpu", compose)
         self.assertIn("127.0.0.1:50000:50000", compose)
         self.assertIn("sensevoice-models:/models", compose)
+        self.assertIn(
+            'MODELSCOPE_DOWNLOAD_PARALLEL_WORKERS: "${MODELSCOPE_DOWNLOAD_PARALLEL_WORKERS:-4}"',
+            compose,
+        )
         self.assertNotIn("gpus:", compose)
         image = (ROOT / "Dockerfile.cpu").read_text(encoding="utf-8")
         self.assertIn("https://download.pytorch.org/whl/cpu", image)

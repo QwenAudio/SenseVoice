@@ -238,6 +238,8 @@ python long_audio_no_vad.py meeting.mp3 \
 
 分割結果の JSONL ファイルは `--chunks-output` で指定できます。どちらの出力オプションにもファイル名を指定し、入力音声、全文、分割結果にはそれぞれ異なるパスを使ってください。
 
+FFmpeg がデコードエラーを報告した場合や、音声フレームを取得できなかった場合は、既存の出力ファイルを変更せずに終了します。音声フレームがあれば無音の録音も処理できます。
+
 隣り合う区間の末尾と先頭で完全に一致する文字列だけを重複として除きます。重複を残すには `--no-dedupe` を指定してください。`meeting.chunks.jsonl` には各区間の認識結果と入力音声上の位置が記録されます。この位置は区間の境界を示し、単語の時刻は示しません。分割位置によって認識結果が変わることがあるため、発話の切れ目で分割できる場合は上の VAD を使う方法をお勧めします。
 
 すべての入力が短い音声（30秒未満）であり、バッチ推論が必要な場合、推論効率を向上させるためにVADモデルを削除し、`batch_size`を設定できます。
@@ -383,7 +385,10 @@ curl -fsS -F 'files=@runtime/llama.cpp/tests/sample.wav' http://127.0.0.1:50000/
 `result[0].clean_text` に「滨海新区」が含まれることを確認します。
 [ローカルの API 画面](http://127.0.0.1:50000/docs)から自分の音声も試せます。
 ポートはローカルホストでのみ公開されます。`docker compose down` で停止してもモデルは保持されます。
-起動が遅いときは `docker compose logs --tail 50 sensevoice` でログを確認してください。
+最近の ModelScope では、初回の `model.pt` のダウンロードに最大 4 接続を使います。
+`unhealthy` と表示されたら、`docker compose logs --tail 50 sensevoice` で進捗を確認します。
+ダウンロードが進んでいる場合は、完了後に `docker compose ps` で状態を確認してください。
+プロキシが範囲リクエストを拒否する場合は、環境変数 `MODELSCOPE_DOWNLOAD_PARALLEL_WORKERS=1` を設定してから、同じ起動コマンドを実行してください。
 
 ### NVIDIA GPU 版
 

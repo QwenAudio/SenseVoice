@@ -5,7 +5,7 @@ import unittest
 import wave
 from contextlib import redirect_stderr
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import numpy as np
 
@@ -210,6 +210,36 @@ class LongAudioNoVadTest(unittest.TestCase):
                         main()
                 self.assertEqual(error.exception.code, 2)
                 self.assertIn("distinct", errors.getvalue())
+
+    def test_cli_preserves_both_outputs_on_decode_failure_but_accepts_silence(self):
+        backend = Mock()
+        backend.AutoModel.return_value.generate.return_value = [{"text": ""}]
+        backend.rich_transcription_postprocess = str
+        modules = {"funasr": backend, "funasr.utils.postprocess_utils": backend}
+        with tempfile.TemporaryDirectory() as tmp, patch.dict("sys.modules", modules):
+            wav = Path(tmp) / "input.wav"
+            text = Path(tmp) / "out.txt"
+            chunks = Path(tmp) / "out.chunks.jsonl"
+            args = ["long_audio_no_vad.py", str(wav), "--output", str(text)]
+            for case in ("empty", "truncated", "silence"):
+                with self.subTest(case=case), patch("sys.argv", args):
+                    with wave.open(str(wav), "wb") as audio:
+                        audio.setparams((1, 2, 16000, 0, "NONE", ""))
+                        audio.writeframes(b"" if case == "empty" else bytes(32000))
+                    if case == "truncated":
+                        # The header still promises a full second of PCM.
+                        wav.write_bytes(wav.read_bytes()[:-1])
+                    text.write_bytes(b"old text")
+                    chunks.write_bytes(b"old chunks")
+                    if case == "silence":
+                        main()
+                        self.assertEqual(json.loads(chunks.read_text())["end_ms"], 1000)
+                        self.assertEqual(text.read_text(), "\n")
+                    else:
+                        with self.assertRaisesRegex(SystemExit, "no audio frames|ffmpeg failed"):
+                            main()
+                        self.assertEqual(text.read_bytes(), b"old text")
+                        self.assertEqual(chunks.read_bytes(), b"old chunks")
 
     def test_same_output_path_keeps_existing_content(self):
         with tempfile.TemporaryDirectory() as tmp:

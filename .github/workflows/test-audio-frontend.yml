@@ -4,6 +4,8 @@ on:
   pull_request:
     paths: &paths
       - 'utils/frontend.py'
+      - 'long_audio_no_vad.py'
+      - 'tests/test_long_audio_no_vad.py'
       - 'tests/test_frontend_cmvn.py'
       - 'tests/test_online_frontend_tail.py'
       - '.github/workflows/test-audio-frontend.yml'
@@ -30,3 +32,10 @@ jobs:
         run: |
           python -c "import kaldi_native_fbank"
           python -m pytest -q tests/test_frontend_cmvn.py tests/test_online_frontend_tail.py
+      - name: Check long recordings and decode failures without model downloads
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          python -m pytest -q tests/test_long_audio_no_vad.py

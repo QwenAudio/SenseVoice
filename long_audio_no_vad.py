@@ -29,6 +29,7 @@ def ffmpeg_pcm_stream(input_path):
     command = [
         "ffmpeg",
         "-nostdin",
+        "-xerror",
         "-v",
         "error",
         "-i",
@@ -270,6 +271,9 @@ def main():
                 )
     except RuntimeError as error:
         raise SystemExit(str(error)) from error
+
+    if not chunks:
+        raise SystemExit("FFmpeg decoded no audio frames. Check the input recording.")
 
     texts = [chunk["text"] for chunk in chunks]
     merged = " ".join(texts) if args.no_dedupe else merge_transcripts(texts)

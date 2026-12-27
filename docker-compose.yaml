@@ -8,6 +8,7 @@ services:
       dockerfile: Dockerfile.cpu
     environment:
       MODELSCOPE_CACHE: /models
+      MODELSCOPE_DOWNLOAD_PARALLEL_WORKERS: "${MODELSCOPE_DOWNLOAD_PARALLEL_WORKERS:-4}"
       SENSEVOICE_DEVICE: cpu
     volumes:
       - sensevoice-models:/models

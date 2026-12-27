@@ -258,6 +258,8 @@ python long_audio_no_vad.py meeting.mp3 \
 
 可用 `--chunks-output` 指定分段记录的 JSONL 文件。两个输出参数都需要填写文件名。输入音频、全文和分段记录应使用三个不同的路径。
 
+如果 FFmpeg 报告解码错误或未解出任何音频帧，脚本会退出并保留原有的两个输出文件。含有音频帧的静音录音仍可正常处理。
+
 合并文本只删除相邻窗口边界处完全相同的重复文字。`meeting.chunks.jsonl` 会保留每个
 窗口的原始模型输出和窗口偏移，因此不匹配的内容不会被静默丢弃；传入 `--no-dedupe`
 可连完全匹配的去重也关闭。窗口偏移是输入窗口边界，并非逐词时间戳。此路径避免把
@@ -401,7 +403,10 @@ curl -fsS -F 'files=@runtime/llama.cpp/tests/sample.wav' http://127.0.0.1:50000/
 用仓库样音测试时，`result[0].clean_text` 应包含“滨海新区”。
 打开[本机接口页面](http://127.0.0.1:50000/docs)可以上传自己的录音。
 服务端口仅绑定本机。运行 `docker compose down` 停止服务，保留已下载的模型。
-启动较慢时，可用 `docker compose logs --tail 50 sensevoice` 查看下载进度和报错。
+新版 ModelScope 首次下载 `model.pt` 时最多使用四个连接。如果服务显示 `unhealthy`，用
+`docker compose logs --tail 50 sensevoice` 查看进度。下载仍在继续时，等它完成后用
+`docker compose ps` 检查服务。如果代理拒绝分段下载，在终端设置环境变量
+`MODELSCOPE_DOWNLOAD_PARALLEL_WORKERS=1`，再执行上面的启动命令。
 
 ### 使用 NVIDIA GPU
 

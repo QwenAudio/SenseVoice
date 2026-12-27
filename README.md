@@ -213,6 +213,8 @@ python long_audio_no_vad.py meeting.mp3 \
 
 Use `--chunks-output` to choose a different JSONL file. Both output options take filenames. Keep the input audio, transcript and chunk records at three distinct paths.
 
+If FFmpeg reports a decoding error or returns no audio frames, the script leaves both outputs untouched. Silent audio still counts as input.
+
 The merged transcript removes only exact text repeated across adjacent window
 boundaries. `meeting.chunks.jsonl` retains every raw model response and window
 offset, so nonmatching output is never silently discarded; pass `--no-dedupe`
@@ -408,7 +410,10 @@ curl -fsS -F 'files=@runtime/llama.cpp/tests/sample.wav' http://127.0.0.1:50000/
 Check that `result[0].clean_text` contains `滨海新区`. To try your own file,
 open [the API docs](http://127.0.0.1:50000/docs). The port is bound to
 localhost. Stop with `docker compose down` to keep the cached model.
-If startup stalls, check `docker compose logs --tail 50 sensevoice` for download errors.
+The first download of `model.pt` uses up to four connections with recent ModelScope clients.
+If the service reports `unhealthy`, check `docker compose logs --tail 50 sensevoice`.
+While the download is progressing, let it finish and check `docker compose ps`.
+If a proxy rejects range requests, set `MODELSCOPE_DOWNLOAD_PARALLEL_WORKERS=1` in your shell and run the same start command again.
 
 ### NVIDIA GPU
 
