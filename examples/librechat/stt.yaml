@@ -1,0 +1,8 @@
+speech:
+  stt:
+    allowedAddresses:
+      - "127.0.0.1:8000"
+    openai:
+      url: "http://127.0.0.1:8000/v1/audio/transcriptions"
+      apiKey: "not-required"
+      model: "sensevoice"
