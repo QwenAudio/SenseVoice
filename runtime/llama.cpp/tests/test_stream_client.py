@@ -158,6 +158,35 @@ class FileClient(unittest.TestCase):
         self.assertEqual(pong[:2], b"\x8a\x83")
         self.assertEqual(bytes(x ^ y for x, y in zip(pong[2:5], pong[6:])), b"abc")
 
+    def test_fragmented_transcript_can_span_utf8_and_a_ping(self):
+        left, right = socket.socketpair()
+        self.addCleanup(right.close)
+        self.addCleanup(left.close)
+        message = {"type": FINAL, "transcript": "你好"}
+        payload = json.dumps(message, ensure_ascii=False).encode()
+        cut = payload.index("你".encode()) + 1
+        first, last = payload[:cut], payload[cut:]
+        right.sendall(b"HTTP/1.1 101 Switching Protocols\r\n\r\n" +
+                      bytes([0x01, len(first)]) + first + b"\x89\x03abc" +
+                      b"\x00\x00" + bytes([0x80, len(last)]) + last +
+                      bytes([0x81, len(READY[1])]) + READY[1])
+        with patch.object(socket, "create_connection", return_value=left):
+            ws = client.WSClient("localhost", 8000, "/v1/realtime")
+        self.addCleanup(ws.close)
+        self.assertEqual(client.read_message(ws, 1), message)
+        self.assertEqual(ws.next_event(1), READY)
+
+    def test_close_does_not_publish_a_partial_transcript(self):
+        left, right = socket.socketpair()
+        self.addCleanup(right.close)
+        self.addCleanup(left.close)
+        right.sendall(b"HTTP/1.1 101 Switching Protocols\r\n\r\n" +
+                      b"\x01\x01{\x88\x00")
+        with patch.object(socket, "create_connection", return_value=left):
+            ws = client.WSClient("localhost", 8000, "/v1/realtime")
+        self.addCleanup(ws.close)
+        self.assertEqual(ws.next_event(1), ("close", b""))
+
     def test_upgrade_and_ready_in_one_read(self):
         left, right = socket.socketpair()
         self.addCleanup(right.close)
