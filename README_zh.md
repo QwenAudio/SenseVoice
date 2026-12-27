@@ -16,6 +16,8 @@ SenseVoice 是具有音频理解能力的音频基础模型，包括语音识别
 
 [用 Python 在 CPU 上转写一段 WAV](#python-cpu)。任意目录都能运行，无需克隆仓库。
 
+[在 Colab 用 CPU 训练 LoRA](https://colab.research.google.com/github/QwenAudio/SenseVoice/blob/main/examples/ms_swift/quickstart.ipynb)，也可以[本地运行](examples/ms_swift/README_zh.md)。用四段公开录音完成训练、验证和重新加载。
+
 [用 Handy 在电脑上听写](https://github.com/modelscope/FunASR/blob/main/docs/community_projects_zh.md#handy) · 选择 **SenseVoice Small**（约 241 MiB），支持普通话、粤语、英语、日语和韩语。
 
 <div align="center">  
@@ -423,6 +425,8 @@ docker run --rm --gpus all -p 127.0.0.1:50000:50000 -v sensevoice-models:/models
 
 ## 微调
 
+初次尝试可以[用 ms-swift 训练并重新加载 LoRA](examples/ms_swift/README_zh.md)。下方的脚本用于自己的训练数据。
+
 ### 安装训练环境
 
 ```shell
@@ -435,8 +439,8 @@ command -v sensevoice2jsonl funasr-train-ds torchrun
 数据格式需要包括如下几个字段：
 
 ```text
-{"key": "YOU0000008470_S0000238_punc_itn", "text_language": "<|en|>", "emo_target": "<|NEUTRAL|>", "event_target": "<|Speech|>", "with_or_wo_itn": "<|withitn|>", "target": "Including legal due diligence, subscription agreement, negotiation.", "source": "/cpfs01/shared/Group-speech/beinian.lzr/data/industrial_data/english_all/audio/YOU0000008470_S0000238.wav", "target_len": 7, "source_len": 140}
-{"key": "AUD0000001556_S0007580", "text_language": "<|en|>", "emo_target": "<|NEUTRAL|>", "event_target": "<|Speech|>", "with_or_wo_itn": "<|woitn|>", "target": "there is a tendency to identify the self or take interest in what one has got used to", "source": "/cpfs01/shared/Group-speech/beinian.lzr/data/industrial_data/english_all/audio/AUD0000001556_S0007580.wav", "target_len": 18, "source_len": 360}
+{"key": "example_zh", "text_language": "<|zh|>", "emo_target": "<|NEUTRAL|>", "event_target": "<|Speech|>", "with_or_wo_itn": "<|withitn|>", "target": "开放时间早上9点至下午5点。", "source": "example/zh.mp3", "target_len": 14, "source_len": 561}
+{"key": "example_en", "text_language": "<|en|>", "emo_target": "<|NEUTRAL|>", "event_target": "<|Speech|>", "with_or_wo_itn": "<|withitn|>", "target": "The tribal chieftain called for the boy and presented him with 50 pieces of gold.", "source": "example/en.mp3", "target_len": 15, "source_len": 717}
 ```
 
 详细可以参考：`data/train_example.jsonl`
@@ -548,10 +552,10 @@ ID0012W0014 <|Speech|>
 
 ### 启动训练
 
-两份数据都转换成功后，在 SenseVoice 仓库根目录启动训练。`data/*_example.jsonl` 仅展示格式，其中的录音未随仓库提供。以下命令使用一张 GPU。
+准备好自己的训练和验证清单后，在仓库根目录执行。`data/*_example.jsonl` 中的音频路径供 LoRA 示例使用，相对于 SenseVoiceSmall 模型目录解析。下方命令保留已分配的 GPU，未指定时默认使用 GPU 0。
 
 ```bash
-CUDA_VISIBLE_DEVICES=0 TRAIN_DATA="$PWD/data/train.jsonl" VAL_DATA="$PWD/data/val.jsonl" bash finetune.sh
+CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES-0}" TRAIN_DATA="$PWD/data/train.jsonl" VAL_DATA="$PWD/data/val.jsonl" bash finetune.sh
 ```
 
 使用其他清单时，请修改 `TRAIN_DATA` 和 `VAL_DATA`。双卡可设为 `CUDA_VISIBLE_DEVICES=0,1`。脚本会查找 `funasr-train-ds`。如需指定训练入口，请把 `TRAIN_TOOL` 设为 `funasr/bin/train_ds.py` 的绝对路径。

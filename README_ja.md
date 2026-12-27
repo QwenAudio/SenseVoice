@@ -16,6 +16,8 @@ SenseVoiceは、音声認識（ASR）、言語識別（LID）、音声感情認�
 
 [Python と CPU で短い WAV を文字起こしする](#python-cpu)。リポジトリをクローンせずに、任意のフォルダーから実行できます。
 
+[Colab の CPU で LoRA を学習](https://colab.research.google.com/github/QwenAudio/SenseVoice/blob/main/examples/ms_swift/quickstart.ipynb)、または[ローカルで実行](examples/ms_swift/README.md)。4 件の公開音声で学習からアダプターの再読み込みまで試せます。
+
 [Handy でデスクトップアプリに音声入力する](https://github.com/modelscope/FunASR/blob/main/docs/community_projects.md#handy) · 日本語、中国語（普通話・広東語）、英語、韓国語には **SenseVoice Small**（約 241 MiB）を選びます。
 
 <div align="center">  
@@ -405,6 +407,8 @@ docker run --rm --gpus all -p 127.0.0.1:50000:50000 -v sensevoice-models:/models
 
 ## 微調整
 
+初めての方は [ms-swift で LoRA を学習して再読み込みする例](examples/ms_swift/README.md) をお試しください。以下は自分のデータで学習する手順です。
+
 ### トレーニング環境のインストール
 
 ```shell
@@ -416,8 +420,8 @@ command -v sensevoice2jsonl funasr-train-ds torchrun
 
 データ例
 ```text
-{"key": "YOU0000008470_S0000238_punc_itn", "text_language": "<|en|>", "emo_target": "<|NEUTRAL|>", "event_target": "<|Speech|>", "with_or_wo_itn": "<|withitn|>", "target": "Including legal due diligence, subscription agreement, negotiation.", "source": "/cpfs01/shared/Group-speech/beinian.lzr/data/industrial_data/english_all/audio/YOU0000008470_S0000238.wav", "target_len": 7, "source_len": 140}
-{"key": "AUD0000001556_S0007580", "text_language": "<|en|>", "emo_target": "<|NEUTRAL|>", "event_target": "<|Speech|>", "with_or_wo_itn": "<|woitn|>", "target": "there is a tendency to identify the self or take interest in what one has got used to", "source": "/cpfs01/shared/Group-speech/beinian.lzr/data/industrial_data/english_all/audio/AUD0000001556_S0007580.wav", "target_len": 18, "source_len": 360}
+{"key": "example_zh", "text_language": "<|zh|>", "emo_target": "<|NEUTRAL|>", "event_target": "<|Speech|>", "with_or_wo_itn": "<|withitn|>", "target": "开放时间早上9点至下午5点。", "source": "example/zh.mp3", "target_len": 14, "source_len": 561}
+{"key": "example_en", "text_language": "<|en|>", "emo_target": "<|NEUTRAL|>", "event_target": "<|Speech|>", "with_or_wo_itn": "<|withitn|>", "target": "The tribal chieftain called for the boy and presented him with 50 pieces of gold.", "source": "example/en.mp3", "target_len": 15, "source_len": 717}
 ```
 詳細は `data/train_example.jsonl` を参照してください。
 
@@ -506,10 +510,10 @@ SenseVoice のリポジトリ直下の `data/` に上記の 5 ファイルを置
 
 ### トレーニングの開始
 
-両方のデータの変換が成功したら、SenseVoice のリポジトリ直下で実行します。`data/*_example.jsonl` は形式の例で、参照先の音声は同梱されていません。次のコマンドは GPU を 1 枚使います。
+自分の学習用・検証用リストを準備し、リポジトリ直下で実行します。LoRA の例で使う `data/*_example.jsonl` の音声パスは SenseVoiceSmall のモデルディレクトリを基準としています。以下のコマンドは割り当て済みの GPU を維持し、未指定の場合は GPU 0 を使います。
 
 ```bash
-CUDA_VISIBLE_DEVICES=0 TRAIN_DATA="$PWD/data/train.jsonl" VAL_DATA="$PWD/data/val.jsonl" bash finetune.sh
+CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES-0}" TRAIN_DATA="$PWD/data/train.jsonl" VAL_DATA="$PWD/data/val.jsonl" bash finetune.sh
 ```
 
 別のファイルを使う場合は `TRAIN_DATA` と `VAL_DATA` を変更してください。GPU を 2 枚使う場合は `CUDA_VISIBLE_DEVICES=0,1` を指定します。スクリプトは `funasr-train-ds` を探します。必要に応じて `TRAIN_TOOL` に `funasr/bin/train_ds.py` の絶対パスを指定してください。

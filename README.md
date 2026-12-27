@@ -17,6 +17,8 @@ SenseVoice is a speech foundation model with multiple speech understanding capab
 
 [Transcribe a WAV on CPU with Python](#python-cpu) from any folder. No repository clone required.
 
+[Train a small LoRA on CPU in Colab](https://colab.research.google.com/github/QwenAudio/SenseVoice/blob/main/examples/ms_swift/quickstart.ipynb) or [run locally](examples/ms_swift/README.md). Four public clips take you from training to reloading the adapter.
+
 [Dictate into a desktop app with Handy](https://github.com/modelscope/FunASR/blob/main/docs/community_projects.md#handy) · Select **SenseVoice Small** (about 241 MiB) for Mandarin, Cantonese, English, Japanese or Korean.
 
 <div align="center">  
@@ -431,6 +433,8 @@ Both paths build locally. The published GitHub container package requires authen
 
 ## Finetune
 
+For a first run, [train and reload a LoRA with ms-swift](examples/ms_swift/README.md). The shell recipe below is for training on your own data.
+
 ### Requirements
 
 ```shell
@@ -443,8 +447,8 @@ command -v sensevoice2jsonl funasr-train-ds torchrun
 Data examples
 
 ```text
-{"key": "YOU0000008470_S0000238_punc_itn", "text_language": "<|en|>", "emo_target": "<|NEUTRAL|>", "event_target": "<|Speech|>", "with_or_wo_itn": "<|withitn|>", "target": "Including legal due diligence, subscription agreement, negotiation.", "source": "/cpfs01/shared/Group-speech/beinian.lzr/data/industrial_data/english_all/audio/YOU0000008470_S0000238.wav", "target_len": 7, "source_len": 140}
-{"key": "AUD0000001556_S0007580", "text_language": "<|en|>", "emo_target": "<|NEUTRAL|>", "event_target": "<|Speech|>", "with_or_wo_itn": "<|woitn|>", "target": "there is a tendency to identify the self or take interest in what one has got used to", "source": "/cpfs01/shared/Group-speech/beinian.lzr/data/industrial_data/english_all/audio/AUD0000001556_S0007580.wav", "target_len": 18, "source_len": 360}
+{"key": "example_zh", "text_language": "<|zh|>", "emo_target": "<|NEUTRAL|>", "event_target": "<|Speech|>", "with_or_wo_itn": "<|withitn|>", "target": "开放时间早上9点至下午5点。", "source": "example/zh.mp3", "target_len": 14, "source_len": 561}
+{"key": "example_en", "text_language": "<|en|>", "emo_target": "<|NEUTRAL|>", "event_target": "<|Speech|>", "with_or_wo_itn": "<|withitn|>", "target": "The tribal chieftain called for the boy and presented him with 50 pieces of gold.", "source": "example/en.mp3", "target_len": 15, "source_len": 717}
 ```
 
 Full ref to `data/train_example.jsonl`
@@ -550,10 +554,10 @@ With only the audio and transcript lists, SenseVoice predicts language, emotion 
 
 ### Start training
 
-Run from the SenseVoice repository root after both manifests are ready. The files in `data/*_example.jsonl` show the format only and reference recordings outside this repository. The command below selects one GPU.
+Run from the repository root with your own manifests. The paths in `data/*_example.jsonl` are relative to the SenseVoiceSmall model directory for the LoRA example. The command below preserves any assigned GPUs and defaults to GPU 0.
 
 ```bash
-CUDA_VISIBLE_DEVICES=0 TRAIN_DATA="$PWD/data/train.jsonl" VAL_DATA="$PWD/data/val.jsonl" bash finetune.sh
+CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES-0}" TRAIN_DATA="$PWD/data/train.jsonl" VAL_DATA="$PWD/data/val.jsonl" bash finetune.sh
 ```
 
 Use `TRAIN_DATA` and `VAL_DATA` for other manifest paths. To run on two GPUs, set `CUDA_VISIBLE_DEVICES=0,1`. The script looks for `funasr-train-ds`. To specify a trainer, set `TRAIN_TOOL` to the absolute path of `funasr/bin/train_ds.py`.
