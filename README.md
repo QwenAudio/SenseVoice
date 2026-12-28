@@ -3,23 +3,23 @@
 
 # Introduction
 
-SenseVoice is a speech foundation model with multiple speech understanding capabilities, including automatic speech recognition (ASR),  spoken language identification (LID), speech emotion recognition (SER), and audio event detection (AED). 
+SenseVoiceSmall transcribes Mandarin, Cantonese, English, Japanese and Korean. It can also predict the language, emotion and sound events in a recording.
 
-[Edit saved captions on a 9-second video](https://funaudiollm-sensevoice-web.static.hf.space/?demo=video) · [Edit a stereo transcript with left and right labels](https://funaudiollm-sensevoice-web.static.hf.space/?demo=stereo) · Both previews use saved captions. No model download.
+**Try the public recordings**
 
-**[Caption audio and video in your browser](https://funaudiollm-sensevoice-web.static.hf.space/)** · Try the sample or drop a clip (up to 5 minutes and 32 MB). Correct the text and save TXT, SRT or WebVTT. Files stay on your device. The first transcription downloads about 256 MB. [Formats and self-hosting](./web/README.md).
+- [Label two speakers in one recording](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=speakers) · Select **Label speakers on CPU**. Do both readings of *I did go* get the same ID? Edit the labels and download the SRT. The Space processes uploads on its server.
+- **[Same words, different tone](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=emotion)** · Listen to two readings of the same sentence. Which sounds happier? Select **Compare both on CPU** to see the transcripts and predicted emotion tags side by side. No upload or installation needed.
+- [Edit saved captions on a 9-second video](https://funaudiollm-sensevoice-web.static.hf.space/?demo=video) · [Edit a stereo transcript with left and right labels](https://funaudiollm-sensevoice-web.static.hf.space/?demo=stereo) · Both previews use saved captions. No model download.
 
-**[Create SRT subtitles offline on Windows 10/11 x64](https://www.funasr.com/en/deploy/llama-cpp.html#windows-subtitles)** · Verify the ZIP, extract it and open `FunASR.exe`. Drop in a WAV, MP3 or FLAC. The app includes SenseVoiceSmall and runs on CPU without Python.
+**Use your own files locally**
 
-**[Same words, different tone](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=emotion)** · Listen to two readings of the same sentence. Which sounds happier? Select **Compare both on CPU** to see the transcripts and predicted emotion tags side by side. No upload or installation needed.
-
-**Try six seconds of speech on your CPU.** On Linux or Apple silicon, [download the CLI](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6) and [transcribe the sample](https://www.funasr.com/en/llama-cpp.html#sensevoice-cpu). The Q8 model, voice activity detector and WAV total about 256 MB. Add `--srt` for subtitles. For a microphone, [build the live caption server](./runtime/llama.cpp/sensevoice-server/README.md#try-live-captions-on-cpu).
-
-[Transcribe a WAV on CPU with Python](#python-cpu) from any folder. No repository clone required.
+- **[Caption audio and video in your browser](https://funaudiollm-sensevoice-web.static.hf.space/)** · Try the sample or drop a clip (up to 5 minutes and 32 MB). Correct the text and save TXT, SRT or WebVTT. Files stay on your device. The first transcription downloads about 256 MB. [Formats and self-hosting](./web/README.md).
+- **[Create SRT subtitles offline on Windows 10/11 x64](https://www.funasr.com/en/deploy/llama-cpp.html#windows-subtitles)** · Verify the ZIP, extract it and open `FunASR.exe`. Drop in a WAV, MP3 or FLAC. The app includes SenseVoiceSmall and runs on CPU without Python.
+- **Try six seconds of speech on your CPU.** On Linux or Apple silicon, [download the CLI](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6) and [transcribe the sample](https://www.funasr.com/en/llama-cpp.html#sensevoice-cpu). The Q8 model, voice activity detector and WAV total about 256 MB. Add `--srt` for subtitles. For a microphone, [build the live caption server](./runtime/llama.cpp/sensevoice-server/README.md#try-live-captions-on-cpu).
+- [Transcribe a WAV on CPU with Python](#python-cpu) from any folder. No repository clone required.
+- [Dictate into a desktop app with Handy](https://github.com/modelscope/FunASR/blob/main/docs/community_projects.md#handy) · Select **SenseVoice Small** (about 241 MiB) for Mandarin, Cantonese, English, Japanese or Korean.
 
 [Train a small LoRA on CPU in Colab](https://colab.research.google.com/github/QwenAudio/SenseVoice/blob/main/examples/ms_swift/quickstart.ipynb) or [run locally](examples/ms_swift/README.md). Four public clips take you from training to reloading the adapter.
-
-[Dictate into a desktop app with Handy](https://github.com/modelscope/FunASR/blob/main/docs/community_projects.md#handy) · Select **SenseVoice Small** (about 241 MiB) for Mandarin, Cantonese, English, Japanese or Korean.
 
 <div align="center">  
 <img src="image/sensevoice2.png">
@@ -48,7 +48,7 @@ Online Demo:
 
 > **SenseVoiceSmall** supports ASR and language ID for Mandarin, Cantonese, English, Japanese, and Korean, together with emotion and audio-event tags. It does not assign speaker IDs on its own.
 
-- **Who spoke when in one recording?** [Combine SenseVoice with FSMN-VAD and CAM++](./README.md#speaker-diarization) to label each speaker’s turns with anonymous IDs.
+- **Who spoke when?** [Run SenseVoiceSmall with FSMN-VAD and CAM++ on CPU](./README.md#speaker-diarization) or [save an interview as SRT with FunASR](https://www.funasr.com/en/docs/command-line.html#speakers-and-hotwords).
 - **Do two clips have the same speaker?** [Try the two public clips in Jev-Tiny](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-speakers) under **Same speaker?**, then select **Decide with Tiny**. The [Qwen-Audio-Jev example](https://github.com/QwenAudio/Qwen-Audio-Jev/blob/main/examples/noul.json) estimates the probability of a match. It cannot establish someone’s identity.
 
 
@@ -229,7 +229,41 @@ remains the recommended default when content-based segmentation is acceptable.
 
 ### Speaker Diarization
 
-This example composes SenseVoiceSmall with separate FSMN-VAD, CAM++, and punctuation models through FunASR. CAM++ provides the speaker labels; the SenseVoiceSmall checkpoint itself does not:
+For a two-person recording, save the file as `interview.wav` and run the following after installing FunASR and CPU PyTorch. The first run downloads three models. FSMN-VAD finds speech, SenseVoiceSmall transcribes it and CAM++ supplies speaker embeddings for clustering. The audio stays on your computer.
+
+```python
+from funasr import AutoModel
+from funasr.utils.postprocess_utils import rich_transcription_postprocess
+
+model = AutoModel(
+    model="iic/SenseVoiceSmall",
+    vad_model="fsmn-vad",
+    vad_kwargs={"max_single_segment_time": 30000, "max_end_silence_time": 350},
+    spk_model="cam++",
+    spk_mode="vad_segment",
+    device="cpu",
+    disable_update=True,
+)
+result = model.generate(
+    input="interview.wav",
+    cache={},
+    language="auto",
+    use_itn=True,
+    merge_vad=False,
+    preset_spk_num=2,
+)
+turns = result[0].get("sentence_info", []) if result else []
+for turn in turns:
+    text = rich_transcription_postprocess(turn["text"])
+    print(f"{turn['start'] / 1000:.2f}s  Speaker {turn['spk']}  {text}")
+```
+
+Keep `merge_vad=False` so that two people separated by a short pause can receive different labels. This example uses 350 ms of silence to end a speech segment. If the number of speakers is unknown, omit `preset_spk_num`. A wrong count may split one voice into several IDs. IDs apply only within the recording. Check short or overlapping turns by ear.
+
+<details>
+<summary>Use punctuation and word timing with the repository's model.py</summary>
+
+To group words by punctuation, run this second example from an up-to-date, trusted SenseVoice checkout. It loads the local `model.py` and the additional CT-Transformer punctuation model. Upgrading the FunASR package alone leaves the checkout unchanged.
 
 ```python
 from funasr import AutoModel
@@ -240,39 +274,39 @@ model = AutoModel(
     trust_remote_code=True,
     remote_code="./model.py",
     vad_model="fsmn-vad",
-    vad_kwargs={"max_single_segment_time": 30000},
+    vad_kwargs={"max_single_segment_time": 30000, "max_end_silence_time": 350},
     spk_model="cam++",
     punc_model="ct-punc",
-    device="cuda:0",
+    spk_mode="punc_segment",
+    device="cpu",
+    disable_update=True,
 )
-res = model.generate(
-    input="example.wav",
+result = model.generate(
+    input="interview.wav",
     cache={},
     language="auto",
     use_itn=True,
-    batch_size_s=60,
-    merge_vad=True,
-    merge_length_s=15,
+    merge_vad=False,
+    output_timestamp=True,
+    preset_spk_num=2,
 )
-# Per-sentence results with speaker labels
-for sent in res[0]["sentence_info"]:
-    text = rich_transcription_postprocess(sent["text"])
-    print(f"Speaker {sent['spk']}: [{sent['start']}ms - {sent['end']}ms] {text}")
+turns = result[0].get("sentence_info", []) if result else []
+for turn in turns:
+    text = rich_transcription_postprocess(turn["text"])
+    print(f"{turn['start'] / 1000:.2f}s  Speaker {turn['spk']}  {text}")
 ```
-
-Use the current repository `model.py` with FunASR 1.4.15 or newer. A local source
-update is needed when using `remote_code="./model.py"`; upgrading the Python
-package alone does not update that file. This composition was tested on a
-fixed public sample, not validated for diarization accuracy.
 
 With `output_timestamp=True`, `timestamp` contains `[start_ms, end_ms]` pairs
 aligned one-to-one with `words`. Older copies of this repository returned
 `[token, start_seconds, end_seconds]` triples, which are incompatible with
 FunASR's VAD timestamp aggregation. Direct callers must now read the token or
 word from `words`, not from `timestamp[i][0]`. See [demo2.py](./demo2.py).
-Speaker labels are anonymous clusters, not recognized personal identities.
 
-If all inputs are short audios (<30s), and batch inference is needed to speed up inference efficiency, the VAD model can be removed, and `batch_size` can be set accordingly.
+</details>
+
+### Batch transcription of short clips
+
+For transcription alone, you can omit VAD when every recording is shorter than 30 seconds. Set `batch_size` to fit your device.
 ```python
 model = AutoModel(model=model_dir, trust_remote_code=True, device="cuda:0")
 

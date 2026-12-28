@@ -2,23 +2,23 @@
 
 「简体中文」|「[English](./README.md)」|「[日本語](./README_ja.md)」
 
-SenseVoice 是具有音频理解能力的音频基础模型，包括语音识别（ASR）、语种识别（LID）、语音情感识别（SER）和声学事件分类（AEC）或声学事件检测（AED）。本项目提供 SenseVoice 模型的介绍以及在多个任务测试集上的 benchmark，以及体验模型所需的环境安装的与推理方式。
+SenseVoiceSmall 支持普通话、粤语、英语、日语和韩语转写，还可以识别语种、预测说话时的情绪并标注声音事件。
 
-[试改 9 秒样片的预存字幕](https://funaudiollm-sensevoice-web.static.hf.space/?demo=video&lang=zh) · [试改左右声道分别标注的字幕](https://funaudiollm-sensevoice-web.static.hf.space/?demo=stereo&lang=zh) · 两个示例均使用预存字幕，无需下载模型。
+**用公开样例体验**
 
-**[在浏览器里给录音和视频加字幕](https://funaudiollm-sensevoice-web.static.hf.space/?lang=zh)** · 试用示例或拖入最长 5 分钟、最大 32 MB 的文件，校对后下载 TXT、SRT 或 WebVTT。文件留在本机，首次转写需下载约 256 MB。[支持格式和自行部署](./web/README.md)。
+- [给一段双人录音标注说话人](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=speakers) · 点击 **Label speakers on CPU**，看看两次读到 *I did go* 时的编号是否相同。校对后可下载 SRT。自行上传的录音会在服务器上处理。
+- **[同一句话，两种语气](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=emotion)** · 听听两段英文录音，哪一段听起来更开心？点击 **Compare both on CPU**，并排查看转写和模型预测的情感标签。无需安装或上传录音。
+- [试改 9 秒样片的预存字幕](https://funaudiollm-sensevoice-web.static.hf.space/?demo=video&lang=zh) · [试改左右声道分别标注的字幕](https://funaudiollm-sensevoice-web.static.hf.space/?demo=stereo&lang=zh) · 两个示例均使用预存字幕，无需下载模型。
 
-**[在 Windows 10/11 x64 上离线生成 SRT 字幕](https://www.funasr.com/deploy/llama-cpp.html#windows-subtitles)**。核对 ZIP 校验值，完整解压后打开 `FunASR.exe`，拖入 WAV、MP3 或 FLAC 即可。内含 SenseVoiceSmall，用 CPU 就能运行，无需安装 Python。
+**在本机处理自己的文件**
 
-**[同一句话，两种语气](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=emotion)** · 听听两段英文录音，哪一段听起来更开心？点击 **Compare both on CPU**，并排查看转写和模型预测的情感标签。无需安装或上传录音。
-
-**用 CPU 转写一段六秒录音。** 在 Linux 或搭载 Apple 芯片的 Mac 上，[下载命令行程序](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6)，再[按示例转写](https://www.funasr.com/llama-cpp.html#sensevoice-cpu)。Q8 模型、语音活动检测模型和录音共约 256 MB。加上 `--srt` 可生成字幕。如需麦克风实时字幕，请[从源码构建服务](./runtime/llama.cpp/sensevoice-server/README.md#try-live-captions-on-cpu)。
-
-[用 Python 在 CPU 上转写一段 WAV](#python-cpu)。任意目录都能运行，无需克隆仓库。
+- **[在浏览器里给录音和视频加字幕](https://funaudiollm-sensevoice-web.static.hf.space/?lang=zh)** · 试用示例或拖入最长 5 分钟、最大 32 MB 的文件，校对后下载 TXT、SRT 或 WebVTT。文件留在本机，首次转写需下载约 256 MB。[支持格式和自行部署](./web/README.md)。
+- **[在 Windows 10/11 x64 上离线生成 SRT 字幕](https://www.funasr.com/deploy/llama-cpp.html#windows-subtitles)**。核对 ZIP 校验值，完整解压后打开 `FunASR.exe`，拖入 WAV、MP3 或 FLAC 即可。内含 SenseVoiceSmall，用 CPU 就能运行，无需安装 Python。
+- **用 CPU 转写一段六秒录音。** 在 Linux 或搭载 Apple 芯片的 Mac 上，[下载命令行程序](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6)，再[按示例转写](https://www.funasr.com/llama-cpp.html#sensevoice-cpu)。Q8 模型、语音活动检测模型和录音共约 256 MB。加上 `--srt` 可生成字幕。如需麦克风实时字幕，请[从源码构建服务](./runtime/llama.cpp/sensevoice-server/README.md#try-live-captions-on-cpu)。
+- [用 Python 在 CPU 上转写一段 WAV](#python-cpu)。任意目录都能运行，无需克隆仓库。
+- [用 Handy 在电脑上听写](https://github.com/modelscope/FunASR/blob/main/docs/community_projects_zh.md#handy) · 选择 **SenseVoice Small**（约 241 MiB），支持普通话、粤语、英语、日语和韩语。
 
 [在 Colab 用 CPU 训练 LoRA](https://colab.research.google.com/github/QwenAudio/SenseVoice/blob/main/examples/ms_swift/quickstart.ipynb)，也可以[本地运行](examples/ms_swift/README_zh.md)。用四段公开录音完成训练、验证和重新加载。
-
-[用 Handy 在电脑上听写](https://github.com/modelscope/FunASR/blob/main/docs/community_projects_zh.md#handy) · 选择 **SenseVoice Small**（约 241 MiB），支持普通话、粤语、英语、日语和韩语。
 
 <div align="center">  
 <img src="image/sensevoice2.png">
@@ -44,7 +44,7 @@ SenseVoice 是具有音频理解能力的音频基础模型，包括语音识别
 
 > **SenseVoiceSmall** 支持中文、粤语、英文、日文和韩文的 ASR 与语种识别，并输出情感和音频事件标签。单独使用该模型不会输出说话人编号。
 
-- **一段录音里，谁在什么时候说话？** [用 FunASR 组合 SenseVoice、FSMN-VAD 和 CAM++](./README.md#speaker-diarization)，为每段发言标注匿名说话人编号。
+- **一段录音里，谁在什么时候说话？** [在 CPU 上组合 SenseVoiceSmall、FSMN-VAD 和 CAM++](./README.md#speaker-diarization)，也可以[用 FunASR 把访谈直接导出为 SRT](https://www.funasr.com/docs/command-line.html#speakers-and-hotwords)。
 - **两段录音里是同一个人在说话吗？** [试听 Jev-Tiny 的两段公开样音](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-speakers)，在 **Same speaker?** 下点击 **Decide with Tiny**。[Qwen-Audio-Jev 示例](https://github.com/QwenAudio/Qwen-Audio-Jev/blob/main/examples/noul.json)给出同一人说话的概率，无法确认真实身份。
 
 <a name="核心功能"></a>
@@ -199,8 +199,7 @@ python -m pip install -r requirements.txt
 `model.py`，请同时更新仓库源码。当前时间戳格式为 `timestamp=[[开始毫秒, 结束毫秒], ...]`，
 与 `words` 一一对应；旧版的 `[词元, 开始秒, 结束秒]` 三元组不兼容 VAD 聚合。
 直接调用模型的代码也需改为从 `words` 读取文字，参见 [demo2.py](./demo2.py)。
-说话人组合示例见 [Speaker Diarization](./README.md#speaker-diarization)，已用
-FunASR 1.4.15 和固定公开样本验证流程；这不是说话人准确率或真实身份识别验证。
+双人录音请参考 [CPU 说话人分离示例](./README.md#speaker-diarization)。示例保留停顿边界，每段发言使用录音内的匿名编号。人数不确定时可去掉 `preset_spk_num`，短句或重叠发言需要复听核对。
 
 ```python
 from funasr import AutoModel
