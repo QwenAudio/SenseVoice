@@ -8,6 +8,8 @@
 
 建议使用全新的 Python 3.12 环境。如果已有配套的 PyTorch 和 torchaudio，尤其是 CUDA 环境，请跳过安装 CPU 版的那一行。ms-swift 4.6.2 会调用 PyTorch 2.16 已移除的 `torch.jit.script`。如果当前环境缺少这个接口，请新建兼容的环境。原模型权重约 893 MiB。
 
+只想检查录音和标签时，可保留现有配套的 PyTorch 和 torchaudio，运行 `python -m pip install 'funasr>=1.5' soundfile scipy`。准备好本地 SenseVoiceSmall 模型后，使用 `--check-only` 即可，无需安装 ms-swift。训练和对比适配器时再安装下方的依赖。
+
 ```bash
 git clone --depth 1 https://github.com/QwenAudio/SenseVoice.git
 cd SenseVoice

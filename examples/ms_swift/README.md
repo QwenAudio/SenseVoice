@@ -8,6 +8,8 @@ Use **Runtime → Run all** in a fresh CPU notebook to train, validate, reload a
 
 Start in a clean Python 3.12 environment. Skip the CPU wheel installation if you already have a working PyTorch and torchaudio pair, especially on CUDA. ms-swift 4.6.2 imports `torch.jit.script`, which PyTorch 2.16 has removed. Use a separate compatible environment if your installation lacks this API. The model weights are about 893 MiB.
 
+To check data with your current PyTorch and torchaudio pair, install `python -m pip install 'funasr>=1.5' soundfile scipy` and use `--check-only` with a local SenseVoiceSmall model. This checks recordings and labels without importing ms-swift. Install the training dependencies below to fit or compare an adapter.
+
 ```bash
 git clone --depth 1 https://github.com/QwenAudio/SenseVoice.git
 cd SenseVoice
