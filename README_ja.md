@@ -2,23 +2,23 @@
 
 「[简体中文](./README_zh.md)」|「[English](./README.md)」|「日本語」
 
-SenseVoiceは、音声認識（ASR）、言語識別（LID）、音声感情認識（SER）、および音響イベント分類（AEC）または音響イベント検出（AED）を含む音声理解能力を備えた音声基盤モデルです。本プロジェクトでは、SenseVoiceモデルの紹介と、複数のタスクテストセットでのベンチマーク、およびモデルの体験に必要な環境のインストールと推論方法を提供します。
+SenseVoiceSmall は中国語（普通話・広東語）、英語、日本語、韓国語の音声を文字に起こし、言語や感情、音響イベントを推定します。
 
-[9 秒の動画で保存済みの字幕を編集](https://funaudiollm-sensevoice-web.static.hf.space/?demo=video) · [左右のチャンネル別に字幕を編集](https://funaudiollm-sensevoice-web.static.hf.space/?demo=stereo) · どちらも保存済みの字幕を使うので、モデルのダウンロードは不要です。
+**公開サンプルで試す**
 
-**[ブラウザで音声や動画に字幕を付ける](https://funaudiollm-sensevoice-web.static.hf.space/)** · サンプルまたは最長 5 分、最大 32 MB のファイルを選択し、文字を修正して TXT、SRT、WebVTT で保存できます。ファイルは端末内で処理され、初回の文字起こし時に約 256 MB をダウンロードします。[対応形式とセルフホスト手順](./web/README.md)。
+- [1 本の録音で 2 人の発話を区別する](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=speakers) · **Label speakers on CPU** を押して、*I did go* と読む 2 つの箇所に同じ番号が付くか確認します。字幕を修正して SRT を保存できます。アップロードした音声はサーバーで処理されます。
+- **[同じ言葉、違う声の調子](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=emotion)** · 同じ英文を読んだ 2 つの音声を聞いてみましょう。どちらが楽しそうに聞こえますか？ **Compare both on CPU** を押すと、書き起こしとモデルが予測した感情ラベルを並べて確認できます。インストールも録音のアップロードも不要です。
+- [9 秒の動画で保存済みの字幕を編集](https://funaudiollm-sensevoice-web.static.hf.space/?demo=video) · [左右のチャンネル別に字幕を編集](https://funaudiollm-sensevoice-web.static.hf.space/?demo=stereo) · どちらも保存済みの字幕を使うので、モデルのダウンロードは不要です。
 
-**[Windows 10/11 x64 でオフラインで SRT 字幕を作成](https://www.funasr.com/en/deploy/llama-cpp.html#windows-subtitles)**。ZIP のハッシュを確認し、すべて展開して `FunASR.exe` を起動します。WAV、MP3、FLAC をドロップしてください。SenseVoiceSmall を同梱し、Python なしで CPU 上で動作します。
+**自分のファイルを端末上で処理する**
 
-**[同じ言葉、違う声の調子](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=emotion)** · 同じ英文を読んだ 2 つの音声を聞いてみましょう。どちらが楽しそうに聞こえますか？ **Compare both on CPU** を押すと、書き起こしとモデルが予測した感情ラベルを並べて確認できます。インストールも録音のアップロードも不要です。
-
-**CPU で 6 秒の音声を書き起こす。** Linux または Apple シリコン搭載の Mac で [CLI をダウンロード](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6)し、[サンプルを実行](https://www.funasr.com/en/llama-cpp.html#sensevoice-cpu)します。Q8 モデル、音声区間検出モデル、音声ファイルの合計は約 256 MB です。`--srt` を付けると字幕を出力できます。マイクでリアルタイム字幕を試すには、[サーバーをソースからビルド](./runtime/llama.cpp/sensevoice-server/README.md#try-live-captions-on-cpu)してください。
-
-[Python と CPU で短い WAV を文字起こしする](#python-cpu)。リポジトリをクローンせずに、任意のフォルダーから実行できます。
+- **[ブラウザで音声や動画に字幕を付ける](https://funaudiollm-sensevoice-web.static.hf.space/)** · サンプルまたは最長 5 分、最大 32 MB のファイルを選択し、文字を修正して TXT、SRT、WebVTT で保存できます。ファイルは端末内で処理され、初回の文字起こし時に約 256 MB をダウンロードします。[対応形式とセルフホスト手順](./web/README.md)。
+- **[Windows 10/11 x64 でオフラインで SRT 字幕を作成](https://www.funasr.com/en/deploy/llama-cpp.html#windows-subtitles)**。ZIP のハッシュを確認し、すべて展開して `FunASR.exe` を起動します。WAV、MP3、FLAC をドロップしてください。SenseVoiceSmall を同梱し、Python なしで CPU 上で動作します。
+- **CPU で 6 秒の音声を書き起こす。** Linux または Apple シリコン搭載の Mac で [CLI をダウンロード](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6)し、[サンプルを実行](https://www.funasr.com/en/llama-cpp.html#sensevoice-cpu)します。Q8 モデル、音声区間検出モデル、音声ファイルの合計は約 256 MB です。`--srt` を付けると字幕を出力できます。マイクでリアルタイム字幕を試すには、[サーバーをソースからビルド](./runtime/llama.cpp/sensevoice-server/README.md#try-live-captions-on-cpu)してください。
+- [Python と CPU で短い WAV を文字起こしする](#python-cpu)。リポジトリをクローンせずに、任意のフォルダーから実行できます。
+- [Handy でデスクトップアプリに音声入力する](https://github.com/modelscope/FunASR/blob/main/docs/community_projects.md#handy) · 日本語、中国語（普通話・広東語）、英語、韓国語には **SenseVoice Small**（約 241 MiB）を選びます。
 
 [Colab の CPU で LoRA を学習](https://colab.research.google.com/github/QwenAudio/SenseVoice/blob/main/examples/ms_swift/quickstart.ipynb)、または[ローカルで実行](examples/ms_swift/README.md)。4 件の公開音声で学習からアダプターの再読み込みまで試せます。
-
-[Handy でデスクトップアプリに音声入力する](https://github.com/modelscope/FunASR/blob/main/docs/community_projects.md#handy) · 日本語、中国語（普通話・広東語）、英語、韓国語には **SenseVoice Small**（約 241 MiB）を選びます。
 
 <div align="center">  
 <img src="image/sensevoice2.png">
@@ -44,7 +44,7 @@ SenseVoiceは、音声認識（ASR）、言語識別（LID）、音声感情認�
 
 > **SenseVoiceSmall**は中国語、広東語、英語、日本語、韓国語のASRと言語識別に対応し、感情・音声イベントタグも出力します。このモデル単体では話者 ID を付与しません。
 
-- **1 本の録音で、誰がいつ話したか知りたい場合**は、[SenseVoice に FSMN-VAD と CAM++ を組み合わせる](./README.md#speaker-diarization)と、発話ごとに匿名の話者 ID が付きます。
+- **誰がいつ話したかを知るには**、[CPU で SenseVoiceSmall、FSMN-VAD、CAM++ を組み合わせる](./README.md#speaker-diarization)か、[FunASR でインタビューを SRT に書き出します](https://www.funasr.com/en/docs/command-line.html#speakers-and-hotwords)。
 - **2 本の録音の話者が同じか確かめたい場合**は、[Jev-Tiny の公開サンプルを聴いて](https://huggingface.co/spaces/FunAudioLLM/qwen-audio-jev?demo=tiny-speakers)、**Same speaker?** で **Decide with Tiny** を選びます。[Qwen-Audio-Jev の例](https://github.com/QwenAudio/Qwen-Audio-Jev/blob/main/examples/noul.json)では同じ話者である確率を推定します。本人確認には使えません。
 
 <a name="核心功能"></a>
