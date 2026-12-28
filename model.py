@@ -649,6 +649,9 @@ class SenseVoiceSmall(nn.Module):
         if ctc_conf is None:
             ctc_conf = {}
         ctc = CTC(odim=vocab_size, encoder_output_size=encoder_output_size, **ctc_conf)
+        # FunASR creates its built-in CTCLoss with blank=0 regardless of the decoding vocabulary.
+        if ctc.ctc_type == "builtin":
+            ctc.ctc_loss.blank = blank_id
 
         self.blank_id = blank_id
         self.sos = sos if sos is not None else vocab_size - 1
