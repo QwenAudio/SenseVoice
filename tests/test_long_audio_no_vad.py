@@ -122,6 +122,16 @@ class LongAudioNoVadTest(unittest.TestCase):
             with self.subTest(chunks=chunks):
                 self.assertEqual(merge_transcripts(chunks), expected)
 
+    def test_overlap_with_different_casefold_lengths(self):
+        cases = [
+            (["Die Straße", "STRASSE ist frei"], "Die Straße ist frei"),
+            (["Die STRASSE", "Straße, bitte"], "Die STRASSE, bitte"),
+            (["next oﬃce", "OFFICE hours"], "next oﬃce hours"),
+        ]
+        for chunks, expected in cases:
+            with self.subTest(chunks=chunks):
+                self.assertEqual(merge_transcripts(chunks), expected)
+
     def test_silent_window_breaks_overlap(self):
         self.assertEqual(
             merge_transcripts(["请立即撤离", "  ", "请立即撤离"]),

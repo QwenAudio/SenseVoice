@@ -133,10 +133,15 @@ def merge_transcripts(texts, *, min_overlap_chars=4, max_overlap_chars=200):
             merged = current
             continue
 
-        limit = min(len(previous), len(current), max_overlap_chars)
+        # Case folding can change length (e.g. Straße and STRASSE). Match
+        # folded boundaries but slice the original text at its own offset.
+        suffixes = {
+            previous[-size:].casefold()
+            for size in range(min_overlap_chars, min(len(previous), max_overlap_chars) + 1)
+        }
         overlap = 0
-        for size in range(limit, min_overlap_chars - 1, -1):
-            if previous[-size:].casefold() == current[:size].casefold():
+        for size in range(min(len(current), max_overlap_chars), min_overlap_chars - 1, -1):
+            if current[:size].casefold() in suffixes:
                 overlap = size
                 break
 
