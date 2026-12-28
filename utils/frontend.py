@@ -94,6 +94,8 @@ class WavFrontend:
         LFR_inputs = []
 
         T = inputs.shape[0]
+        if T == 0:
+            return np.empty((0, lfr_m * inputs.shape[1]), dtype=np.float32)
         T_lfr = int(np.ceil(T / lfr_n))
         left_padding = np.tile(inputs[0], ((lfr_m - 1) // 2, 1))
         inputs = np.vstack((left_padding, inputs))

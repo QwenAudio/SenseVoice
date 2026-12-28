@@ -38,6 +38,16 @@ def test_final_chunk_matches_separate_flush_and_offline_features(samples):
 
 
 @pytest.mark.parametrize("samples", [0, 1, 399])
+def test_offline_audio_shorter_than_one_frame_has_empty_lfr_features(samples):
+    frontend = WavFrontend(**OPTIONS)
+    features, _ = frontend.fbank(np.zeros(samples, dtype=np.float32))
+    stacked, length = frontend.lfr_cmvn(features)
+    assert stacked.shape == (0, OPTIONS["lfr_m"] * features.shape[1])
+    assert stacked.dtype == np.float32
+    assert length == 0
+
+
+@pytest.mark.parametrize("samples", [0, 1, 399])
 def test_final_audio_shorter_than_one_frame_does_not_leak_into_next_stream(samples):
     frontend = WavFrontendOnline(**OPTIONS)
     features, lengths = _stream(frontend, np.ones(samples, dtype=np.float32), True)
