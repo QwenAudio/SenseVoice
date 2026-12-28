@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from sense_data import LANGUAGES, waveform
-from train import load_base
+from train import load_base, load_tuners
 
 
 def compare(model, adapter, path, *, device="cpu", language="auto", use_itn=True):
@@ -17,8 +17,8 @@ def compare(model, adapter, path, *, device="cpu", language="auto", use_itn=True
     }:
         raise ValueError("Use an adapter from this SenseVoiceSmall recipe")
     audio = waveform(path)
+    _, Swift = load_tuners()
     asr = load_base(model, device)
-    from swift.tuners import Swift
 
     def decode():
         asr.model.eval()

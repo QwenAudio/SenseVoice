@@ -29,6 +29,27 @@ class SampleTests(unittest.TestCase):
     def write(self, path, **fields):
         path.write_text(json.dumps({**self.item, **fields}) + "\n", encoding="utf-8")
 
+    def test_base_load_does_not_require_the_tuning_backend(self):
+        for name in ("configuration.json", "config.yaml", "model.pt", "am.mvn",
+                     "chn_jpn_yue_eng_ko_spectok.bpe.model"):
+            (self.root / name).touch()
+        base = SimpleNamespace(kwargs={"model": "SenseVoiceSmall"})
+        modules = {"funasr": SimpleNamespace(AutoModel=Mock(return_value=base)),
+                   "torch": SimpleNamespace(jit=SimpleNamespace()), "swift.tuners": None}
+        with patch.dict(sys.modules, modules):
+            self.assertIs(train.load_base(self.root, "cpu"), base)
+
+    def test_only_missing_torchscript_gets_the_compatibility_hint(self):
+        from types import ModuleType
+        for name, expected in [("torch.jit", ValueError), ("other", AttributeError)]:
+            module = ModuleType(name)
+            failure = AttributeError("missing", name="script", obj=module)
+            with self.subTest(name=name), patch("builtins.__import__", side_effect=failure):
+                with self.assertRaises(expected) as raised:
+                    train.load_tuners()
+            if expected is ValueError:
+                self.assertIn("torch<2.16", str(raised.exception))
+
     def test_bundled_examples_use_only_public_sample_paths(self):
         (self.root / "example").mkdir()
         for lang in ("zh", "en", "yue", "ko"):

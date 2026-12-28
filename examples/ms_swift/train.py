@@ -10,9 +10,6 @@ from sense_data import labels, splits, waveform
 
 def load_base(folder, device):
     import torch
-    if not hasattr(torch.jit, "script"):
-        raise ValueError("ms-swift 4.6.2 needs torch.jit.script. Use a separate environment "
-                         "with torch<2.16 and compatible torchaudio. See examples/ms_swift/README.md.")
     from funasr import AutoModel
 
     for name in ("configuration.json", "config.yaml", "model.pt", "am.mvn",
@@ -97,8 +94,20 @@ def evaluate(model, asr, rows, args):
         return epoch(model, asr, rows, args)
 
 
+def load_tuners():
+    try:
+        import swift.tuners as tuners
+        # Access lazy attributes directly so import errors keep their original cause.
+        return tuners.LoraConfig, tuners.Swift
+    except AttributeError as error:
+        if error.name != "script" or getattr(error.obj, "__name__", None) != "torch.jit":
+            raise
+        raise ValueError("This ms-swift build needs torch.jit.script. Use a compatible build or "
+                         "an environment with torch<2.16 and matching torchaudio.") from error
+
+
 def add_lora(base):
-    from swift.tuners import LoraConfig, Swift
+    LoraConfig, Swift = load_tuners()
 
     config = LoraConfig(r=4, lora_alpha=8, target_modules=["linear_q_k_v", "linear_out"])
     return Swift.prepare_model(base, config)
