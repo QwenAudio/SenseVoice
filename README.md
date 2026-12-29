@@ -454,6 +454,26 @@ If the service reports `unhealthy`, check `docker compose logs --tail 50 sensevo
 While the download is progressing, let it finish and check `docker compose ps`.
 If a proxy rejects range requests, set `MODELSCOPE_DOWNLOAD_PARALLEL_WORKERS=1` in your shell and run the same start command again.
 
+### Start the CPU server with local weights
+
+If the server cannot reach ModelScope, copy a complete, trusted
+[SenseVoiceSmall snapshot](https://www.modelscope.cn/models/iic/SenseVoiceSmall)
+to `$HOME/models/SenseVoiceSmall`. Place `model.pt`, `config.yaml`, `configuration.json`,
+`am.mvn` and the `.bpe.model` file directly in that directory. Build the image while
+online. Stop any service using port 50000 before running it.
+
+```bash
+docker build -f Dockerfile.cpu -t sensevoice-cpu .
+docker run --rm --pull=never -p 127.0.0.1:50000:50000 \
+  --mount "type=bind,source=$HOME/models/SenseVoiceSmall,target=/weights,readonly" \
+  -e SENSEVOICE_MODEL_DIR=/weights sensevoice-cpu
+```
+
+Send the same WAV request from another terminal. The mount is read-only.
+For FastAPI outside Docker, set `export SENSEVOICE_MODEL_DIR="$HOME/models/SenseVoiceSmall"`
+before starting Uvicorn. If the directory is incomplete, startup fails with the
+missing filename. Unset the variable to use the default model download.
+
 ### NVIDIA GPU
 
 Use the CUDA Dockerfile with the NVIDIA container runtime. Stop the CPU

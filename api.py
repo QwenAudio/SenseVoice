@@ -1,7 +1,9 @@
 # Set the device with environment, default is cuda:0
 # export SENSEVOICE_DEVICE=cuda:1
 
+import os
 import re
+from pathlib import Path
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse
 from typing_extensions import Annotated
@@ -28,10 +30,31 @@ class Language(str, Enum):
     nospeech = "nospeech"
 
 
-model_dir = "iic/SenseVoiceSmall"
-m, kwargs = SenseVoiceSmall.from_pretrained(
-    model=model_dir, device=resolve_sensevoice_device()
-)
+def _load_model():
+    device = resolve_sensevoice_device()
+    directory = os.environ.get("SENSEVOICE_MODEL_DIR")
+    if directory is None:
+        return SenseVoiceSmall.from_pretrained(model="iic/SenseVoiceSmall", device=device)
+    if not directory.strip():
+        raise ValueError("SENSEVOICE_MODEL_DIR must point to a local SenseVoiceSmall snapshot.")
+
+    root = Path(directory).expanduser().resolve()
+    required = ("configuration.json", "config.yaml", "model.pt", "am.mvn",
+                "chn_jpn_yue_eng_ko_spectok.bpe.model")
+    for name in required:
+        path = root / name
+        if not path.is_file() or not path.stat().st_size:
+            raise FileNotFoundError(f"SENSEVOICE_MODEL_DIR is missing a non-empty {name} in {root}")
+
+    # Use the model registered by this checkout. Never import code from the mounted directory.
+    from funasr import AutoModel
+
+    return AutoModel.build_model(
+        model=str(root), device=device, init_param=str(root / "model.pt"), trust_remote_code=False,
+    )
+
+
+m, kwargs = _load_model()
 m.eval()
 
 regex = r"<\|.*?\|>"
