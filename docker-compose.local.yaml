@@ -1,0 +1,12 @@
+# Override the CPU service only when a local SenseVoiceSmall snapshot is available.
+services:
+  sensevoice:
+    environment:
+      SENSEVOICE_MODEL_DIR: /weights
+    volumes:
+      - type: bind
+        source: "${SENSEVOICE_HOST_MODEL_DIR:?Set SENSEVOICE_HOST_MODEL_DIR to the absolute path of your SenseVoiceSmall snapshot}"
+        target: /weights
+        read_only: true
+        bind:
+          create_host_path: false

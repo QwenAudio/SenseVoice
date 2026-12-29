@@ -419,7 +419,7 @@ curl -fsS -F 'files=@runtime/llama.cpp/tests/sample.wav' http://127.0.0.1:50000/
 如果服务器无法访问 ModelScope，可以提前把完整、可信的
 [SenseVoiceSmall 模型](https://www.modelscope.cn/models/iic/SenseVoiceSmall)
 放到 `$HOME/models/SenseVoiceSmall` 目录。目录下应直接包含 `model.pt`、`config.yaml`、
-`configuration.json`、`am.mvn` 和 `.bpe.model` 文件。先联网构建镜像，运行前请释放 50000 端口。
+`configuration.json`、`am.mvn` 和 `chn_jpn_yue_eng_ko_spectok.bpe.model`。先联网构建镜像，运行前请释放 50000 端口。
 
 ```bash
 docker build -f Dockerfile.cpu -t sensevoice-cpu .
@@ -427,6 +427,15 @@ docker run --rm --pull=never -p 127.0.0.1:50000:50000 \
   --mount "type=bind,source=$HOME/models/SenseVoiceSmall,target=/weights,readonly" \
   -e SENSEVOICE_MODEL_DIR=/weights sensevoice-cpu
 ```
+
+如果使用 Compose，可用以下命令替代上面的 `docker run`。目录以只读方式挂载，路径写错时不会创建空目录。
+
+```bash
+export SENSEVOICE_HOST_MODEL_DIR="$HOME/models/SenseVoiceSmall"
+docker compose -f docker-compose.yaml -f docker-compose.local.yaml up --build --wait
+```
+
+使用 `docker compose -f docker-compose.yaml -f docker-compose.local.yaml down` 停止服务。
 
 模型目录以只读方式挂载。启动后在另一个终端执行上面的 WAV 请求。
 直接用 FastAPI 时，在启动 Uvicorn 前执行 `export SENSEVOICE_MODEL_DIR="$HOME/models/SenseVoiceSmall"`。

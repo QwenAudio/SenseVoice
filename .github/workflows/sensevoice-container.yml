@@ -7,6 +7,8 @@ on:
       - Dockerfile.cpu
       - .dockerignore
       - docker-compose.yaml
+      - docker-compose.local.yaml
+      - .github/sensevoice-small.sha256
       - requirements.txt
       - api.py
       - model.py
@@ -40,6 +42,8 @@ on:
       - Dockerfile.cpu
       - .dockerignore
       - docker-compose.yaml
+      - docker-compose.local.yaml
+      - .github/sensevoice-small.sha256
       - requirements.txt
       - api.py
       - model.py
@@ -108,20 +112,31 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Build the CPU image and check the bundled recording
-        # Avoid concurrent range requests for the model on cold CI runners.
+      - name: Prepare and verify the CPU test snapshot before starting the server
         env:
-          MODELSCOPE_DOWNLOAD_PARALLEL_WORKERS: "1"
+          SNAPSHOT: https://huggingface.co/FunAudioLLM/SenseVoiceSmall/resolve/af041d3fdb11c1d2e2ea3e2f6bff6c2833be9bd3
+        run: |
+          set -euo pipefail
+          weights=$(mktemp -d "$RUNNER_TEMP/sensevoice.XXXXXXXX")
+          while read -r digest file; do
+            curl -fsSL --proto '=https' --proto-redir '=https' --retry 2 --retry-max-time 300 \
+              --connect-timeout 15 --max-time 240 --speed-limit 65536 --speed-time 45 \
+              "$SNAPSHOT/$file" -o "$weights/$file"
+            echo "$digest  $weights/$file" | sha256sum --check
+          done < .github/sensevoice-small.sha256
+          echo "SENSEVOICE_HOST_MODEL_DIR=$weights" >> "$GITHUB_ENV"
+          echo "COMPOSE_FILE=docker-compose.yaml:docker-compose.local.yaml" >> "$GITHUB_ENV"
+      - name: Build the CPU image and check the bundled recording
         run: |
           docker compose up --build --wait --wait-timeout 660
           docker compose exec -T sensevoice python -c "import torch; assert torch.version.cuda is None"
           curl -fsS --max-time 120 -F 'files=@runtime/llama.cpp/tests/sample.wav' http://127.0.0.1:50000/api/v1/asr |
             python -c "import json, sys; text = json.load(sys.stdin)['result'][0]['clean_text']; print(text); assert '滨海新区' in text"
       - name: Show server logs on failure
-        if: failure()
+        if: failure() && env.COMPOSE_FILE != ''
         run: docker compose logs --tail 80 sensevoice
       - name: Stop the test service
-        if: always()
+        if: always() && env.COMPOSE_FILE != ''
         run: docker compose down
 
   build:
