@@ -1,7 +1,11 @@
 import { audioTracks, MAX_SECONDS, RATE } from './audio.mjs';
 import { loadPreview, loadStereo } from './example.mjs';
 import { applyEdits, mergeChannels, splitCaption, toSrt, toVtt, vttText } from './decode.mjs';
+import { parseSubtitles } from './subtitles.mjs';
 
+const demo = new URLSearchParams(location.search).get('demo');
+const editor = demo === 'edit';
+let subtitleName = '', importError = '', dirty = false;
 const $ = id => document.getElementById(id);
 const audio = $('audio');
 const video = $('video');
@@ -58,6 +62,7 @@ function draw() {
 }
 
 function playState() {
+  if (editor) return;
   $('symbol').setAttribute('d', player.paused ? playIcon : pauseIcon);
   $('play').ariaLabel = player.paused ? t('Play', '播放') : t('Pause', '暂停');
   $('duration').textContent = clock(player.currentTime) + ' / ' + clock(buffer ? buffer.length / RATE : 0);
@@ -72,6 +77,87 @@ function setPreview(active) {
   // Keep the optional inference controls after the saved captions in tab order.
   if (active) $('result').after($('inference'));
   else $('drop').append($('inference'));
+}
+
+function updateEditor() {
+  $('headline').textContent = t('Edit SRT and WebVTT.', '校对 SRT 和 WebVTT 字幕');
+  $('subtitle').textContent = t(
+    'Open a subtitle file. Add the recording to check a line or split it while paused. No uploads or model downloads.',
+    '打开已有字幕，可添加原片回听、暂停拆句。文件留在本机，无需下载模型。');
+  $('editor').href = t('./', './?lang=zh');
+  $('try-clip').href = t('?demo=video', '?demo=video&lang=zh');
+  $('editor').textContent = t('Transcribe a recording instead', '用录音生成新字幕');
+  $('file-label').textContent = t('Add media', '添加音视频');
+  $('caption-name').textContent = subtitleName;
+  $('title').textContent = t('Captions', '字幕');
+  $('import-error').textContent = ({
+    files: t('Choose one SRT or VTT, one media file, or one of each.', '请选择一份字幕、一份音视频，或两者各一份。'),
+    captions: t('Check the file. Use plain UTF-8 SRT or WebVTT without styles, up to 1 MB and 2,000 cues.',
+      '请检查文件。仅支持不带样式的 UTF-8 纯文本 SRT 或 WebVTT，最大 1 MB，最多 2,000 条。'),
+    media: t('Cannot play this media. Try another format. You can still edit the text.',
+      '当前浏览器无法播放此文件。请更换格式，或继续修改字幕文字。'),
+  })[importError] || '';
+  $('open-subtitles').disabled = !!draft;
+  $('drop').classList.toggle('waiting', !parts);
+  $('player').hidden = !source;
+  $('listen-tip').textContent = source
+    ? t('Click a time to listen. Save your edits before leaving.', '点击时间可回听。离开前请下载修改后的文件。')
+    : t('Add the matching media to play from a timestamp. Save a copy before leaving this page.',
+    '添加对应的音视频后，点击时间可回听。离开前请下载修改后的文件。');
+}
+
+// Playback uses a local object URL. No PCM buffers or transcription model are needed.
+function attachMedia(file) {
+  player.pause();
+  syncCaptions([]);
+  player.removeAttribute('src');
+  player.load();
+  if (source) URL.revokeObjectURL(source);
+  source = URL.createObjectURL(file);
+  selectedName = file.name;
+  player = file.type.startsWith('video/') || /\.(mp4|mov|webm)$/i.test(file.name) ? video : audio;
+  video.hidden = player !== video;
+  audio.hidden = player !== audio;
+  player.src = source;
+}
+
+async function openFiles(list) {
+  if (draft || !list.length) return;
+  const mine = ++revision;
+  importError = '';
+  const files = Array.from(list);
+  if (files.length > 2) {
+    importError = 'files';
+    return update();
+  }
+  const subs = files.filter(file => /\.(srt|vtt)$/i.test(file.name));
+  const media = files.filter(file => !subs.includes(file));
+  if (subs.length > 1 || media.length > 1 || media.some(file =>
+    !/^(audio|video)\//.test(file.type) && !/\.(wav|mp3|m4a|ogg|webm|flac|mp4|mov)$/i.test(file.name))) {
+    importError = 'files';
+    return update();
+  }
+  if (subs.length) {
+    const file = subs[0];
+    let times;
+    try {
+      if (file.size > 1_000_000) throw new RangeError();
+      const bytes = await file.arrayBuffer();
+      if (mine !== revision || draft) return;
+      times = parseSubtitles(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    } catch {
+      if (mine !== revision) return;
+      importError = 'captions';
+      return update();
+    }
+    if (dirty && !confirm(t('Replace your edited captions?', '确定替换已修改的字幕吗？'))) return;
+    subtitleName = file.name;
+    dirty = false;
+    parts = times.map(cue => ({ text: cue.text, cues: [cue] }));
+  }
+  if (media.length) attachMedia(media[0]);
+  update();
+  if (parts) showResult(false);
 }
 
 function update(next = status, value = 0) {
@@ -109,7 +195,7 @@ function update(next = status, value = 0) {
   $('preview').disabled = busy || !!draft;
   $('preview').hidden = saved;
   $('video-info').hidden = !saved && !stereoDemo;
-  $('formats').hidden = saved || stereoDemo;
+  $('formats').hidden = editor || saved || stereoDemo;
   $('cut-video').hidden = stereoDemo;
   $('download-example').textContent = stereoDemo ? t('Download WAV', '下载 WAV') : t('Download video', '下载样片');
   if (stereoDemo) {
@@ -138,6 +224,10 @@ function update(next = status, value = 0) {
     : selectedName ? t('Transcribe', '开始转写') : t('Transcribe sample', '转写示例');
   $('play').disabled = $('seek').disabled = !buffer;
   $('notice').hidden = ready;
+  if (editor) {
+    $('preview').hidden = $('sample').hidden = true;
+    updateEditor();
+  } else $('editor').href = t('?demo=edit', '?demo=edit&lang=zh');
   playState();
 }
 
@@ -267,7 +357,12 @@ function splitAtCursor(index, words, cue, note) {
     const left = words.value.slice(0, words.selectionStart)
       .split('\n').map(line => line.trim()).filter(Boolean).join('\n');
     const edited = applyEdits(draft.parts, draft.lines);
-    draft = editDraft(splitCaption(edited, index, left.length, seconds));
+    const split = splitCaption(edited, index, left.length, seconds);
+    if (editor) {
+      // The other speaker may start between the two halves of a caption.
+      const times = cues(split).sort((a, b) => a.start - b.start);
+      draft = editDraft(times.map(cue => ({ text: cue.plain ?? cue.text, cues: [cue] })));
+    } else draft = editDraft(split);
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
     note.textContent = t('Place the cursor between two characters.', '请把光标放在两个字之间。');
@@ -313,6 +408,7 @@ function showResult(scroll) {
     row.className = 'cue';
     link.textContent = clock(cue.start);
     link.ariaLabel = t('Play from ', '从此处播放 ') + link.textContent;
+    link.disabled = editor && (!source || !!player.error);
     link.onclick = () => { player.currentTime = cue.start; play(); };
     const words = document.createElement(draft ? 'textarea' : 'span');
     words.dir = 'auto';
@@ -334,6 +430,11 @@ function showResult(scroll) {
       words.setAttribute('aria-invalid', String(!words.value.trim()));
       const split = document.createElement('button');
       split.className = 'split';
+      split.hidden = link.disabled;
+      if (editor && times.length >= 2000) {
+        split.disabled = true;
+        split.title = t('Up to 2,000 captions', '最多 2,000 条字幕');
+      }
       split.textContent = t('Split here', '在此拆分');
       split.ariaLabel = t('Split here, caption ', '在此拆分字幕 ') + (index + 1);
       const note = document.createElement('small');
@@ -416,8 +517,8 @@ function save(kind) {
   const blob = new Blob([value], { type: type + ';charset=utf-8' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
-  const suffix = channel === 'mix' ? '' : '-' + channel;
-  link.download = (selectedName.replace(/\.[^.]+$/, '') || 'sensevoice') + suffix + '.' + kind;
+  const suffix = editor ? '-edited' : channel === 'mix' ? '' : '-' + channel;
+  link.download = ((editor ? subtitleName : selectedName).replace(/\.[^.]+$/, '') || 'sensevoice') + suffix + '.' + kind;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 15000);
 }
@@ -437,7 +538,8 @@ video.addEventListener('loadedmetadata', () => {
   player = audio;
   player.src = source;
   video.hidden = true;
-  $('transport').hidden = false;
+  if (editor) audio.hidden = false;
+  else $('transport').hidden = false;
   playState();
 });
 $('locale').onclick = () => { isZh = !isZh; translate(); };
@@ -453,6 +555,7 @@ $('channel').onchange = () => {
 $('run').onclick = transcribe;
 for (const kind of ['txt', 'srt', 'vtt']) $(kind).onclick = () => save(kind);
 $('edit').onclick = () => {
+  if (editor) ++revision;
   draft = editDraft(parts);
   update();
   showResult(false);
@@ -461,6 +564,7 @@ $('edit').onclick = () => {
 $('cancel').onclick = $('apply').onclick = event => {
   if (event.currentTarget.id === 'apply') {
     parts = applyEdits(draft.parts, draft.lines);
+    if (editor) dirty = true;
     if (tracks?.left) versions.set(channel, parts);
   }
   draft = null;
@@ -488,7 +592,8 @@ new ResizeObserver(draw).observe(canvas);
 $('choose').onclick = () => $('file').click();
 $('file').onchange = e => {
   const file = e.target.files[0];
-  if (file) select(file);
+  if (editor) openFiles(e.target.files);
+  else if (file) select(file);
   e.target.value = '';
 };
 $('sample').onclick = () => select(null);
@@ -498,9 +603,27 @@ $('drop').ondragover = () => { if (!busy && !draft) $('drop').classList.add('hov
 $('drop').ondragleave = () => $('drop').classList.remove('hover');
 $('drop').ondrop = e => {
   $('drop').classList.remove('hover');
+  if (editor) return openFiles(e.dataTransfer.files);
   const file = e.dataTransfer.files[0];
   if (file) select(file);
 };
+if (editor) {
+  document.body.classList.add('preview', 'local-editor');
+  $('open-subtitles').hidden = $('import-info').hidden = false;
+  $('media-label').hidden = $('inference').hidden = $('duration').hidden = $('transport').hidden = true;
+  $('try-clip').hidden = false;
+  audio.controls = true;
+  $('open-subtitles').onclick = () => $('subtitles').click();
+  $('subtitles').onchange = event => {
+    openFiles(event.target.files);
+    event.target.value = '';
+  };
+  for (const el of [audio, video]) el.addEventListener('error', () => {
+    if (el !== player || !source || el.currentSrc !== source) return;
+    importError = 'media';
+    updateEditor();
+    if (parts) showResult(false);
+  });
+}
 translate();
-const demo = new URLSearchParams(location.search).get('demo');
-select(null, demo === 'video' || demo === 'stereo' ? demo : '');
+if (!editor) select(null, demo === 'video' || demo === 'stereo' ? demo : '');

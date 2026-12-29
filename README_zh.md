@@ -12,6 +12,7 @@ SenseVoiceSmall 支持普通话、粤语、英语、日语和韩语转写，还�
 
 **在本机处理自己的文件**
 
+- [校对已有的 SRT 或 WebVTT](https://funaudiollm-sensevoice-web.static.hf.space/?demo=edit&lang=zh) · 拖入字幕，可同时添加原视频回听、改字、拆句。无需上传、下载模型或重新转写。
 - **[在浏览器里给录音和视频加字幕](https://funaudiollm-sensevoice-web.static.hf.space/?lang=zh)** · 试用示例或拖入最长 5 分钟、最大 32 MB 的文件，校对后下载 TXT、SRT 或 WebVTT。文件留在本机，首次转写需下载约 256 MB。[支持格式和自行部署](./web/README.md)。
 - **[在 Windows 10/11 x64 上离线生成 SRT 字幕](https://www.funasr.com/deploy/llama-cpp.html#windows-subtitles)**。核对 ZIP 校验值，完整解压后打开 `FunASR.exe`，拖入 WAV、MP3 或 FLAC 即可。内含 SenseVoiceSmall，用 CPU 就能运行，无需安装 Python。
 - **用 CPU 转写一段六秒录音。** 在 Linux 或搭载 Apple 芯片的 Mac 上，[下载命令行程序](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6)，再[按示例转写](https://www.funasr.com/llama-cpp.html#sensevoice-cpu)。Q8 模型、语音活动检测模型和录音共约 256 MB。加上 `--srt` 可生成字幕。如需麦克风实时字幕，请[从源码构建服务](./runtime/llama.cpp/sensevoice-server/README.md#try-live-captions-on-cpu)。

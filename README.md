@@ -13,6 +13,7 @@ SenseVoiceSmall transcribes Mandarin, Cantonese, English, Japanese and Korean. I
 
 **Use your own files locally**
 
+- [Review an existing SRT or WebVTT](https://funaudiollm-sensevoice-web.static.hf.space/?demo=edit) · Drop in your subtitles and optionally the video. Replay, correct or split a line without uploading files, downloading a model or transcribing again.
 - **[Caption audio and video in your browser](https://funaudiollm-sensevoice-web.static.hf.space/)** · Try the sample or drop a clip (up to 5 minutes and 32 MB). Correct the text and save TXT, SRT or WebVTT. Files stay on your device. The first transcription downloads about 256 MB. [Formats and self-hosting](./web/README.md).
 - **[Create SRT subtitles offline on Windows 10/11 x64](https://www.funasr.com/en/deploy/llama-cpp.html#windows-subtitles)** · Verify the ZIP, extract it and open `FunASR.exe`. Drop in a WAV, MP3 or FLAC. The app includes SenseVoiceSmall and runs on CPU without Python.
 - **Try six seconds of speech on your CPU.** On Linux or Apple silicon, [download the CLI](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6) and [transcribe the sample](https://www.funasr.com/en/llama-cpp.html#sensevoice-cpu). The Q8 model, voice activity detector and WAV total about 256 MB. Add `--srt` for subtitles. For a microphone, [build the live caption server](./runtime/llama.cpp/sensevoice-server/README.md#try-live-captions-on-cpu).
