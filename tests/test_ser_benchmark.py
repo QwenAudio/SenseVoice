@@ -129,6 +129,23 @@ def test_cli_updates_a_distinct_report(tmp_path, monkeypatch):
     assert json.loads(output.read_text(encoding="utf-8")) == {"records": 1}
 
 
+@pytest.mark.parametrize("bad_output", [None, [], [{}], [{"text": None}], [{"text": "no tag"}]])
+def test_invalid_model_output_identifies_the_record(tmp_path, monkeypatch, bad_output):
+    evaluator = load_evaluator()
+    model = Mock()
+    model.return_value.generate.side_effect = [[{"text": "<|HAPPY|>"}], bad_output]
+    monkeypatch.setitem(sys.modules, "funasr", SimpleNamespace(AutoModel=model))
+    path = tmp_path / "samples.jsonl"
+    path.write_text(
+        '{"audio":"first.wav","label":"happy"}\n'
+        '{"audio":"second.wav","label":"sad"}\n',
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="record 2"):
+        evaluator.evaluate(path, "test", "cpu")
+
+
 def test_readmes_link_the_ser_reproduction_contract():
     root = Path(__file__).resolve().parents[1]
 

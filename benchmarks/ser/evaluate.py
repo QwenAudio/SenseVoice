@@ -114,11 +114,16 @@ def evaluate(manifest, model_name, device):
 
     model = AutoModel(model=model_name, device=device, disable_update=True)
     references, predictions = [], []
-    for record in records:
+    for index, record in enumerate(records, 1):
         result = model.generate(input=record["audio"], language="auto", use_itn=True)
-        raw_text = result[0]["text"]
+        try:
+            raw_text = result[0]["text"]
+            predictions.append(extract_emotion(raw_text))
+        except (IndexError, KeyError, TypeError, ValueError) as error:
+            raise ValueError(
+                f"Invalid SenseVoice output for record {index}: expected text with an emotion tag"
+            ) from error
         references.append(record["label"])
-        predictions.append(extract_emotion(raw_text))
     return compute_metrics(references, predictions)
 
 
