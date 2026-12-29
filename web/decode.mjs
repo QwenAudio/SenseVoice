@@ -150,6 +150,54 @@ export function applyEdits(parts, lines) {
   });
 }
 
+// index counts displayed captions. offset uses the textarea's UTF-16 cursor.
+// The two exported cues must share a boundary even after rounding to milliseconds.
+export function splitCaption(parts, index, offset, seconds) {
+  if (!Number.isInteger(index) || index < 0) throw new RangeError('Invalid caption');
+  const at = parts.findIndex(part => {
+    if (index < part.cues.length) return true;
+    index -= part.cues.length;
+    return false;
+  });
+  if (at < 0) throw new RangeError('Invalid caption');
+  const part = parts[at];
+  const cue = part.cues[index];
+  const ms = Math.round(seconds * 1000);
+  if (!(Math.round(cue.start * 1000) < ms && ms < Math.round(cue.end * 1000))) {
+    throw new RangeError('Pause inside the caption');
+  }
+  if (!Number.isInteger(offset) || offset <= 0 || offset >= cue.text.length ||
+      /[\uDC00-\uDFFF]/.test(cue.text[offset])) {
+    throw new RangeError('Invalid cursor position');
+  }
+  if (typeof Intl.Segmenter === 'function' &&
+      new Intl.Segmenter().segment(cue.text).containing(offset).index !== offset) {
+    throw new RangeError('Split between characters');
+  }
+  const separator = cue.text.replaceAll('\n', '') === cue.plain ? '' : ' ';
+  function half(value, start, end) {
+    const text = value.trim();
+    if (!text) throw new RangeError('Both captions need text');
+    const next = { start, end, text };
+    if (text.includes('\n')) next.plain = text.replaceAll('\n', separator);
+    return next;
+  }
+  const first = half(cue.text.slice(0, offset), cue.start, ms / 1000);
+  const second = half(cue.text.slice(offset), ms / 1000, cue.end);
+  const result = parts.slice();
+  if (part.channel) {
+    // mergeChannels stores one cue per part. A turn on the other channel
+    // may start between the two halves, including during overlapping speech.
+    const row = c => ({ ...part, text: c.plain ?? c.text, cues: [c] });
+    result.splice(at, 1, row(first), row(second));
+    return result.sort((a, b) => a.cues[0].start - b.cues[0].start);
+  }
+  const cues = part.cues.slice();
+  cues.splice(index, 1, first, second);
+  result[at] = { ...part, cues };
+  return result;
+}
+
 export function vttText(text) {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }

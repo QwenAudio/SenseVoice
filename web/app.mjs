@@ -1,6 +1,6 @@
 import { audioTracks, MAX_SECONDS, RATE } from './audio.mjs';
 import { loadPreview, loadStereo } from './example.mjs';
-import { applyEdits, mergeChannels, toSrt, toVtt, vttText } from './decode.mjs';
+import { applyEdits, mergeChannels, splitCaption, toSrt, toVtt, vttText } from './decode.mjs';
 
 const $ = id => document.getElementById(id);
 const audio = $('audio');
@@ -239,9 +239,47 @@ async function select(file, preview = '') {
 }
 
 const label = p => p.channel ? '[' + p.channel + '] ' : '';
-const cues = () => parts.flatMap(p => p.channel
+const cues = (source = parts) => source.flatMap(p => p.channel
   ? [{ ...p.cues[0], text: label(p) + p.cues[0].text }] : p.cues);
 const text = () => parts.filter(p => p.text).map(p => label(p) + p.text).join('\n');
+
+function editDraft(source) {
+  return { parts: source, lines: source.flatMap(p => p.cues.map(cue => cue.text)) };
+}
+
+function splitAtCursor(index, words, cue, note) {
+  player.pause();
+  const seconds = player.currentTime;
+  const ms = Math.round(seconds * 1000);
+  if (!(ms > Math.round(cue.start * 1000) && ms < Math.round(cue.end * 1000))) {
+    note.textContent = t(
+      'Pause between ' + cue.start.toFixed(3) + ' and ' + cue.end.toFixed(3) + ' seconds.',
+      '请在 ' + cue.start.toFixed(3) + ' 至 ' + cue.end.toFixed(3) + ' 秒之间暂停。');
+    return;
+  }
+  if ($('apply').disabled) {
+    note.textContent = t('Fill in the empty captions first.', '请先补全空白字幕。');
+    return;
+  }
+  try {
+    if (words.selectionStart !== words.selectionEnd) throw new RangeError('Select a point');
+    // applyEdits trims lines and removes empty ones. Map the cursor into that text.
+    const left = words.value.slice(0, words.selectionStart)
+      .split('\n').map(line => line.trim()).filter(Boolean).join('\n');
+    const edited = applyEdits(draft.parts, draft.lines);
+    draft = editDraft(splitCaption(edited, index, left.length, seconds));
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    note.textContent = t('Place the cursor between two characters.', '请把光标放在两个字之间。');
+    words.focus();
+    return;
+  }
+  showResult(false);
+  const field = $('lines').querySelectorAll('textarea')[index];
+  field.focus();
+  field.setSelectionRange(field.value.length, field.value.length);
+  $('copied').textContent = t('Split at ', '已拆分于 ') + (ms / 1000).toFixed(3) + t(' s.', ' 秒。');
+}
 
 function showResult(scroll) {
   $('lines').replaceChildren();
@@ -262,12 +300,12 @@ function showResult(scroll) {
       $('tags').append(tag);
     }
   }
-  const times = cues();
+  const times = cues(draft?.parts);
   syncCaptions(times);
   for (const id of ['edit', 'copy', 'txt', 'srt', 'vtt']) $(id).hidden = !!draft;
   for (const id of ['apply', 'cancel', 'editing']) $(id).hidden = !draft;
   $('srt').disabled = $('vtt').disabled = $('edit').disabled = !times.length;
-  $('apply').disabled = !!draft?.some(line => !line.trim());
+  $('apply').disabled = !!draft?.lines.some(line => !line.trim());
   if (!times.length) $('lines').textContent = text();
   for (const [index, cue] of times.entries()) {
     const row = document.createElement('div');
@@ -279,20 +317,33 @@ function showResult(scroll) {
     const words = document.createElement(draft ? 'textarea' : 'span');
     words.dir = 'auto';
     if (draft) {
-      if (channel === 'both') link.textContent += ' · ' + parts[index].channel;
+      row.classList.add('editing');
+      link.textContent = cue.start.toFixed(3) + t(' s', ' 秒');
+      if (channel === 'both') link.textContent += ' · ' + draft.parts[index].channel;
+      link.ariaLabel = t('Play from ', '从此处播放 ') + link.textContent;
       words.rows = 2;
-      words.value = draft[index];
+      words.value = draft.lines[index];
       words.ariaLabel = t('Caption ', '字幕 ') + (index + 1);
       words.oninput = () => {
-        draft[index] = words.value;
+        draft.lines[index] = words.value;
+        note.textContent = '';
+        $('copied').textContent = '';
         words.setAttribute('aria-invalid', String(!words.value.trim()));
-        $('apply').disabled = draft.some(line => !line.trim());
+        $('apply').disabled = draft.lines.some(line => !line.trim());
       };
       words.setAttribute('aria-invalid', String(!words.value.trim()));
+      const split = document.createElement('button');
+      split.className = 'split';
+      split.textContent = t('Split here', '在此拆分');
+      split.ariaLabel = t('Split here, caption ', '在此拆分字幕 ') + (index + 1);
+      const note = document.createElement('small');
+      note.setAttribute('role', 'alert');
+      split.onclick = () => splitAtCursor(index, words, cue, note);
+      row.append(link, words, split, note);
     } else {
       words.textContent = cue.text;
+      row.append(link, words);
     }
-    row.append(link, words);
     $('lines').append(row);
   }
   if (scroll) {
@@ -402,14 +453,14 @@ $('channel').onchange = () => {
 $('run').onclick = transcribe;
 for (const kind of ['txt', 'srt', 'vtt']) $(kind).onclick = () => save(kind);
 $('edit').onclick = () => {
-  draft = parts.flatMap(p => p.cues.map(cue => cue.text));
+  draft = editDraft(parts);
   update();
   showResult(false);
   $('lines').querySelector('textarea')?.focus();
 };
 $('cancel').onclick = $('apply').onclick = event => {
   if (event.currentTarget.id === 'apply') {
-    parts = applyEdits(parts, draft);
+    parts = applyEdits(draft.parts, draft.lines);
     if (tracks?.left) versions.set(channel, parts);
   }
   draft = null;

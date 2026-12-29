@@ -6,7 +6,14 @@
 
 [Open the 9-second video](https://funaudiollm-sensevoice-web.static.hf.space/?demo=video) · [试改样片字幕](https://funaudiollm-sensevoice-web.static.hf.space/?demo=video&lang=zh)
 
-Play the clip, select **Edit text**, change a line and choose **Apply edits**. Save **SRT** and **Download video** to get a matching pair for [cutting by caption in FunClip](https://github.com/modelscope/FunClip/blob/main/docs/chapters/README.md#cut-by-srt). The preview shows saved results. Select **Run model on video** to transcribe it again on your device. Save your edits first.
+### Split a caption at the current time
+
+1. Pause the video at about 4 seconds, during the second caption.
+2. Choose **Edit text**, then place the cursor between 个 and 篇 in `这是一个篇章的结束，`.
+3. Choose **Split here**. The first half ends and the second begins where you paused. Select **Apply edits** to keep the split or **Cancel** to discard your changes.
+4. Choose **Save SRT** or **Save VTT**. For [cutting by caption in FunClip](https://github.com/modelscope/FunClip/blob/main/docs/chapters/README.md#cut-by-srt), pair the SRT with the file from **Download video**.
+
+The preview uses saved captions. **Run model on video** transcribes the clip again on your device. Save your edits first.
 
 ### Keep two lines in one caption
 
@@ -23,7 +30,7 @@ For example, if a Japanese line is too wide in a video editor, wrap it after the
 
 [Try the 8 kHz stereo example](https://funaudiollm-sensevoice-web.static.hf.space/?demo=stereo) · [试改双声道字幕](https://funaudiollm-sensevoice-web.static.hf.space/?demo=stereo&lang=zh)
 
-Play the sample and follow the three lines marked `[L]`, `[R]`, `[L]`. One voice alternates between channels so you can check the timing. The preview uses saved captions. **Run model on WAV** repeats the transcription locally.
+Play the sample and follow the three lines marked `[L]`, `[R]`, `[L]`. One voice alternates between channels so you can check the timing. Try the same split at 4 seconds. Both halves keep the `[R]` label. **Run model on WAV** repeats the transcription locally.
 
 For a call recorded with one person on each side, open the file and choose **Channels → Both separately**. Select **Transcribe** to process the two channels in turn. TXT, SRT and VTT keep the labels in time order, including overlapping speech. To check a quiet reply, try **Left only** or **Right only**. Playback always uses the original recording. You can switch modes without losing applied edits. Save before rerunning a mode or opening another file.
 
@@ -33,7 +40,7 @@ The selector appears only for two-channel files. Leave **Mix** selected for ordi
 
 1. Select **Transcribe sample**. The Mandarin recording should read “我想问我在滨海新区有房。” Click a time to play that line again.
 2. Drop your own recording or video onto the page and select **Transcribe**.
-3. Choose **Edit text**, correct a line, then select **Apply edits**. The transcript and video captions update together. The times stay the same.
+3. Choose **Edit text**, correct a line, then select **Apply edits**. The transcript and video captions update together. Text corrections keep the timing. To change where a caption ends, [split it at the current time](#split-a-caption-at-the-current-time).
 4. Save **TXT** for your notes, **SRT** for a video editor or **VTT** for a web player. The subtitles are separate files. The original video stays unchanged. Save your changes before switching clips or reloading.
 
 Use clips from 0.25 seconds to 5 minutes, up to 32 MB. WAV and MP3 are good starting points. M4A, MP4 and WebM depend on your browser's codecs. If a video fails, check that it has audio, try another browser or use a WAV or MP3 of its soundtrack. The model recognizes Mandarin, Cantonese, English, Japanese and Korean. If auto-detection struggles with a short clip, pick its language and try again.

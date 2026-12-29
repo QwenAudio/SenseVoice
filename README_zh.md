@@ -8,7 +8,7 @@ SenseVoiceSmall 支持普通话、粤语、英语、日语和韩语转写，还�
 
 - [给一段双人录音标注说话人](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=speakers) · 点击 **Label speakers on CPU**，看看两次读到 *I did go* 时的编号是否相同。校对后可下载 SRT。自行上传的录音会在服务器上处理。
 - **[同一句话，两种语气](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=emotion)** · 听听两段英文录音，哪一段听起来更开心？点击 **Compare both on CPU**，并排查看转写和模型预测的情感标签。无需安装或上传录音。
-- [试改 9 秒样片的预存字幕](https://funaudiollm-sensevoice-web.static.hf.space/?demo=video&lang=zh) · [试改左右声道分别标注的字幕](https://funaudiollm-sensevoice-web.static.hf.space/?demo=stereo&lang=zh) · 两个示例均使用预存字幕，无需下载模型。
+- [试改 9 秒样片的预存字幕](https://funaudiollm-sensevoice-web.static.hf.space/?demo=video&lang=zh) · [试改左右声道分别标注的字幕](https://funaudiollm-sensevoice-web.static.hf.space/?demo=stereo&lang=zh) · 两个示例均使用预存字幕，无需下载模型。在第 4 秒暂停，点**修改文字**，把光标放在第二条字幕的“个”和“篇”之间，点**在此拆分**。选择**应用修改**后即可下载 SRT 或 WebVTT。
 
 **在本机处理自己的文件**
 

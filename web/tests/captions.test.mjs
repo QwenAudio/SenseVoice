@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyEdits, toSrt, toVtt, vttText } from '../decode.mjs';
+import { applyEdits, mergeChannels, splitCaption, toSrt, toVtt, vttText } from '../decode.mjs';
 
 const cue = (text, start = 0) => ({ start, end: start + 0.7, text });
 
@@ -43,4 +43,90 @@ test('empty or missing lines cannot silently remove a cue', () => {
   assert.throws(() => applyEdits(parts, [' \n']), RangeError);
   assert.throws(() => applyEdits(parts, []), RangeError);
   assert.equal(parts[0].cues[0].text, 'Before');
+});
+
+test('a split keeps the transcript and neighbors and shares one rounded millisecond boundary', () => {
+  const parts = [
+    { text: 'Before', cues: [cue('Before')] },
+    { text: 'Untimed', cues: [] },
+    { text: 'Yes. Yes. No!', language: 'en', cues: [cue('Yes.', 1), cue('Yes. No!', 2)] },
+  ];
+  const copy = structuredClone(parts);
+  const split = splitCaption(parts, 2, 4, 2.3456);
+  assert.deepEqual(parts, copy);
+  assert.deepEqual(split.slice(0, 2), parts.slice(0, 2));
+  assert.equal(split[2].text, 'Yes. Yes. No!');
+  assert.equal(split[2].language, 'en');
+  const [previous, first, second] = split[2].cues;
+  assert.deepEqual(previous, cue('Yes.', 1));
+  assert.equal(first.end, 2.346);
+  assert.equal(second.start, first.end);
+  assert.equal(toSrt(split[2].cues.slice(1)),
+    '1\n00:00:02,000 --> 00:00:02,346\nYes.\n\n2\n00:00:02,346 --> 00:00:02,700\nNo!\n');
+  assert.equal(toVtt(split[2].cues.slice(1)),
+    'WEBVTT\n\n00:00:02.000 --> 00:00:02.346\nYes.\n\n00:00:02.346 --> 00:00:02.700\nNo!\n');
+  assert.equal(applyEdits(split, ['Before', 'Yes.', 'Maybe.', 'Later.'])[2].text, 'Yes. Maybe. Later.');
+});
+
+test('splitting wrapped captions uses the textarea cursor and preserves plain text across edits', () => {
+  const parts = [{ text: '甲乙😀丙丁。', cues: [cue('甲乙😀丙丁。')] }];
+  const wrapped = applyEdits(parts, ['甲\n乙😀丙丁。']);
+  const split = splitCaption(wrapped, 0, '甲\n乙😀'.length, 0.4);
+  assert.deepEqual(split[0].cues.map(c => c.text), ['甲\n乙😀', '丙丁。']);
+  assert.equal(split[0].text, '甲乙😀丙丁。');
+  assert.equal(applyEdits(split, ['甲\n乙😀', '再见。'])[0].text, '甲乙😀再见。');
+
+  const english = applyEdits([{ text: 'A B C', cues: [cue('A B C')] }], ['A\nB C']);
+  const again = splitCaption(english, 0, 3, 0.5);
+  assert.equal(applyEdits(again, ['A\nB', 'D'])[0].text, 'A B D');
+});
+
+test('split call captions stay in time order across overlapping channels', () => {
+  const parts = mergeChannels(
+    [{ text: 'Hello there', cues: [cue('Hello there')] }],
+    [{ text: 'Hi', cues: [cue('Hi', 0.2)] }],
+  );
+  const copy = structuredClone(parts);
+  const split = splitCaption(parts, 0, 5, 0.4);
+  assert.deepEqual(parts, copy);
+  assert.deepEqual(split.map(p => [p.channel, p.text, p.cues.length]), [
+    ['L', 'Hello', 1], ['R', 'Hi', 1], ['L', 'there', 1],
+  ]);
+  assert.deepEqual(split[1], parts[1]);
+  assert.equal(split[0].cues[0].end, 0.4);
+  assert.equal(split[2].cues[0].start, 0.4);
+  assert.equal(split[2].cues[0].end, 0.7);
+  assert.deepEqual(applyEdits(split, ['One', 'Two', 'Three']).map(p => p.text), ['One', 'Two', 'Three']);
+});
+
+test('invalid splits cannot discard text, break a surrogate pair or create empty intervals', () => {
+  const parts = [{ text: 'A😀B', cues: [cue('A😀B', 1)] }];
+  const copy = structuredClone(parts);
+  for (const offset of [-1, 0, 0.5, 2, 4, 5, NaN]) {
+    assert.throws(() => splitCaption(parts, 0, offset, 1.3), RangeError);
+  }
+  for (const text of [' A', 'A ']) {
+    assert.throws(() => splitCaption([{ text, cues: [cue(text)] }], 0, 1, 0.3), RangeError);
+  }
+  for (const time of [0, 1, 1.0004, 1.6996, 1.7, 2, NaN, Infinity]) {
+    assert.throws(() => splitCaption(parts, 0, 1, time), RangeError);
+  }
+  for (const index of [-1, 1]) {
+    assert.throws(() => splitCaption(parts, index, 1, 1.3), RangeError);
+  }
+  assert.deepEqual(parts, copy);
+});
+
+test('a split keeps combining marks and joined emoji together', {
+  skip: typeof Intl.Segmenter !== 'function',
+}, () => {
+  const word = 'Cafe\u0301';
+  const emoji = '👩\u200d💻';
+  const text = word + emoji;
+  const parts = [{ text, cues: [cue(text)] }];
+  for (const prefix of ['Cafe', word + '👩', word + '👩\u200d']) {
+    assert.throws(() => splitCaption(parts, 0, prefix.length, 0.3), RangeError);
+  }
+  const split = splitCaption(parts, 0, word.length, 0.3);
+  assert.deepEqual(split[0].cues.map(c => c.text), [word, emoji]);
 });
