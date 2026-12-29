@@ -71,6 +71,18 @@ int main() {
     CHECK(format_verbose_segments(segments) ==
           "{\"id\":0,\"start\":0.77,\"end\":5.98,\"start_ms\":770,\"end_ms\":5980,\"text\":\"hello\"}");
 
+    const auto events = format_sse_events({{0, 100, ""}, {100, 300, "turn"}, {300, 400, ""}, {400, 600, "left"}},
+                                          "turn left");
+    CHECK(events.size() == 3);
+    if (events.size() == 3) {
+        CHECK(events[0] == "event: transcript.text.delta\ndata: "
+                           "{\"type\":\"transcript.text.delta\",\"delta\":\"turn\"}\n\n");
+        CHECK(events[1] == "event: transcript.text.delta\ndata: "
+                           "{\"type\":\"transcript.text.delta\",\"delta\":\" left\"}\n\n");
+        CHECK(events[2] == "event: transcript.text.done\ndata: "
+                           "{\"type\":\"transcript.text.done\",\"text\":\"turn left\"}\n\n");
+    }
+
     const std::vector<TranscriptSegment> tagged = {{1580, 13060, "<|ko|><|NEUTRAL|>하위 &lt;"}};
     CHECK(format_subtitles(tagged, true) ==
           "WEBVTT\n\n00:00:01.580 --> 00:00:13.060\n&lt;|ko|&gt;&lt;|NEUTRAL|&gt;하위 &amp;lt;\n\n");
