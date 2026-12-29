@@ -30,7 +30,6 @@ jobs:
       - name: Check browser modules and asset preparation without model downloads
         working-directory: web
         run: |
-          node --check app.mjs
-          node --check worker.mjs
+          for file in *.mjs portable/*.mjs portable/*.cjs tests/*.cjs; do node --check "$file"; done
           node --test tests/*.test.mjs
           python -m unittest discover -s tests -p 'test_*.py'

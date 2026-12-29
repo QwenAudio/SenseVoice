@@ -1,3 +1,4 @@
+import { createRecognizer, offline, readClip } from './platform.mjs';
 import { audioTracks, MAX_SECONDS, RATE } from './audio.mjs';
 import { loadPreview, loadStereo } from './example.mjs';
 import { applyEdits, mergeChannels, splitCaption, toSrt, toVtt, vttText } from './decode.mjs';
@@ -84,7 +85,7 @@ function updateEditor() {
   $('subtitle').textContent = t(
     'Open a subtitle file. Add the recording to check a line or split it while paused. No uploads or model downloads.',
     '打开已有字幕，可添加原片回听、暂停拆句。文件留在本机，无需下载模型。');
-  $('editor').href = t('./', './?lang=zh');
+  $('editor').href = offline ? t('index.html', 'index.html?lang=zh') : t('./', './?lang=zh');
   $('try-clip').href = t('?demo=video', '?demo=video&lang=zh');
   $('editor').textContent = t('Transcribe a recording instead', '用录音生成新字幕');
   $('file-label').textContent = t('Add media', '添加音视频');
@@ -182,6 +183,14 @@ function update(next = status, value = 0) {
     inference: t('Transcription failed. Try a shorter clip or reload the page.', '转写失败，请尝试更短的录音或刷新页面。'),
     playing: t('Playback unavailable. Choose another audio format.', '播放失败，请尝试其他录音格式。'),
   };
+  if (offline) {
+    messages.load = messages.download = t('Reading the offline model…', '正在读取离线模型…');
+    messages.engine = t('Cannot load the offline model. Extract the entire ZIP, then reopen index.html in a desktop browser. If that fails, download a fresh ZIP.',
+      '无法加载离线模型。请完整解压 ZIP，用桌面浏览器重新打开 index.html。若仍失败，请重新下载压缩包。');
+    messages.insecure = t('Open index.html in a recent desktop browser.', '请用新版桌面浏览器打开 index.html。');
+    $('notice').textContent = t('Offline edition. Your files and the speech model stay on this computer.',
+      '离线版。录音和模型均留在本机。');
+  }
   const measured = status === 'download' || status === 'load' || (status === 'run' && percent > 0);
   $('status').textContent = (messages[status] || '') + (measured ? ' ' + percent + '%' : '');
   $('status').classList.toggle('error', ['invalid','video','preview','limit','insecure','engine','inference','playing'].includes(status));
@@ -211,6 +220,7 @@ function update(next = status, value = 0) {
     }
   }
   $('title').textContent = saved ? t('Saved captions', '预存字幕') : t('Transcript', '转写结果');
+  if (offline) $('edition').textContent = t('OFFLINE EDITION', '本机离线版');
   $('locale').textContent = t('中文', 'English');
   $('locale').lang = t('zh', 'en');
   $('language').disabled = busy;
@@ -223,7 +233,7 @@ function update(next = status, value = 0) {
     : saved ? t('Run model on video', '用模型重新转写')
     : selectedName ? t('Transcribe', '开始转写') : t('Transcribe sample', '转写示例');
   $('play').disabled = $('seek').disabled = !buffer;
-  $('notice').hidden = ready;
+  $('notice').hidden = ready && !offline;
   if (editor) {
     $('preview').hidden = $('sample').hidden = true;
     updateEditor();
@@ -290,9 +300,7 @@ async function select(file, preview = '') {
   if (file && (!file.size || file.size > 32_000_000)) return update('limit');
   try {
     if (!file && !sample && !preview) {
-      const response = await fetch('./assets/sample.wav');
-      if (!response.ok) throw new Error('Sample unavailable');
-      sample = await response.blob();
+      sample = await readClip('./assets/sample.wav');
     }
     // decodeAudioData consumes its input, so keep the sample Blob for offline replay.
     const example = preview === 'stereo' ? await loadStereo(decode)
@@ -476,7 +484,7 @@ function transcribe() {
   $('result').hidden = true;
   update(ready ? 'run' : 'download');
   try {
-    worker ??= new Worker(new URL('./worker.mjs', import.meta.url), { type: 'module' });
+    worker ??= createRecognizer();
     // Reuse one session. Transfer one copy at a time so the original channels
     // remain available for replays and subsequent transcriptions.
     let left;

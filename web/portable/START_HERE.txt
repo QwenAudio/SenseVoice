@@ -1,0 +1,62 @@
+SenseVoice Offline  |  SenseVoice 离线版
+======================================
+
+1. Extract the entire ZIP. Keep the data and assets folders next to index.html.
+2. Open index.html in a recent desktop browser with WebAssembly SIMD support.
+   Choose “Transcribe sample” and look for “滨海新区”. The first run reads
+   the included model from disk. No server, account or GPU is required.
+3. Choose a WAV or MP3 file, then “Transcribe”. For other audio and video
+   formats, playback and decoding depend on your browser.
+4. Review the text and timing. Save TXT, SRT or VTT before changing files
+   or closing this tab. Your original recording stays unchanged.
+
+Transcription accepts clips from 0.25 seconds to 5 minutes, up to 32 MB.
+The speech model runs locally. Opening project links requires internet access.
+If the model fails to load, extract the ZIP again and reopen index.html.
+Opening the page in a ZIP preview will not work.
+
+1. 完整解压 ZIP，保留 index.html 旁边的 data 和 assets 文件夹。
+2. 用支持 WebAssembly SIMD 的新版桌面浏览器打开 index.html，点击“中文”。
+   点击“转写示例”，检查结果中是否有“滨海新区”。首次运行会从本机读取
+   随包附带的模型，无需服务器、账号或 GPU。
+3. 点击“选择文件”，选取 WAV 或 MP3 后点击“开始转写”。
+   其他音视频格式能否播放和转写取决于浏览器的解码支持。
+4. 核对文字和时间。切换文件或关闭页面前下载 TXT、SRT 或 VTT。
+   下载字幕不会改动原始录音。
+
+转写支持 0.25 秒至 5 分钟、最大 32 MB 的音视频。语音识别在本机运行。
+打开项目链接需要联网。模型加载失败时，请重新完整解压，再打开 index.html。
+在压缩包内预览网页无法加载模型。
+
+Project and licenses  |  项目与许可
+----------------------------------
+SenseVoice by FunASR
+https://github.com/QwenAudio/SenseVoice
+Code / 代码    LICENSE
+SenseVoiceSmall by FunAudioLLM / FunASR, Alibaba Group
+Quantized ONNX weights / 量化模型    assets/MODEL_LICENSE.md
+https://modelscope.cn/models/iic/SenseVoiceSmall-onnx
+https://huggingface.co/FunAudioLLM/SenseVoiceSmall
+ONNX Runtime Web and third-party notices / 运行库及第三方声明
+assets/ORT-LICENSE.txt
+
+Sample credits  |  样例来源
+---------------------------
+The Mandarin transcription sample is SenseVoice's runtime test recording.
+普通话转写示例来自 SenseVoice 仓库的测试录音。
+https://github.com/QwenAudio/SenseVoice/blob/main/runtime/llama.cpp/tests/sample.wav
+
+The video and stereo previews use Mandarin speech from FLEURS by Google
+and the FLEURS authors. FunClip trimmed the audio, adjusted pauses and added
+bilingual cards and a waveform. SenseVoice kept the MP4, created a WebM copy,
+adjusted the audio level and placed successive phrases on the left, right
+and left channels of an 8 kHz stereo WAV. SenseVoice generated the captions.
+The MP4, WebM, stereo WAV and their saved captions are licensed under CC BY 4.0.
+
+视频和双声道样例选用 Google 与 FLEURS 作者提供的普通话录音。FunClip 对录音
+做了裁剪，调整了停顿，并加入双语画面和波形。SenseVoice 保留 MP4，转制 WebM，
+调整音量后将三段话依次放在 8 kHz 双声道 WAV 的左、右、左声道，并生成字幕。
+MP4、WebM、双声道 WAV 及对应预置字幕均采用 CC BY 4.0 许可。
+https://huggingface.co/datasets/google/fleurs
+https://github.com/modelscope/FunClip/blob/main/docs/chapters/README.md#sample-credits--样片来源
+https://creativecommons.org/licenses/by/4.0/
