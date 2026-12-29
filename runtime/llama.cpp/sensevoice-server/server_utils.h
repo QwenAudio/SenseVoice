@@ -264,6 +264,19 @@ struct TranscriptSegment {
     std::string text;
 };
 
+inline std::vector<std::string> format_sse_events(const std::vector<TranscriptSegment> &segments,
+                                                  const std::string &text) {
+    std::vector<std::string> events;
+    for (const auto &segment : segments) {
+        if (segment.text.empty()) continue;
+        events.push_back("event: transcript.text.delta\ndata: {\"type\":\"transcript.text.delta\",\"delta\":" +
+                         json_str(events.empty() ? segment.text : " " + segment.text) + "}\n\n");
+    }
+    events.push_back("event: transcript.text.done\ndata: {\"type\":\"transcript.text.done\",\"text\":" +
+                     json_str(text) + "}\n\n");
+    return events;
+}
+
 inline std::string format_verbose_segments(const std::vector<TranscriptSegment> &segments) {
     std::string output;
     for (size_t index = 0; index < segments.size(); ++index) {

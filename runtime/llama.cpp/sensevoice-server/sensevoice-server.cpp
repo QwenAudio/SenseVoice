@@ -1159,12 +1159,7 @@ int main(int argc, char** argv){
             return;
         }
         if(stream){
-            // SSE: one transcript.text.delta per recognized segment, then the full text.
-            std::vector<std::string> evs;
-            for(const auto& segment : tr.segs){
-                if(!segment.text.empty()) evs.push_back("event: transcript.text.delta\ndata: {\"type\":\"transcript.text.delta\",\"delta\":"+json_str(segment.text)+"}\n\n");
-            }
-            evs.push_back("event: transcript.text.done\ndata: {\"type\":\"transcript.text.done\",\"text\":"+json_str(tr.text)+"}\n\n");
+            auto evs = funasr_server::format_sse_events(tr.segs, tr.text);
             size_t idx=0;
             res.set_chunked_content_provider("text/event-stream", [evs,idx](size_t, httplib::DataSink& sink) mutable -> bool {
                 if(idx>=evs.size()){ return true; }
