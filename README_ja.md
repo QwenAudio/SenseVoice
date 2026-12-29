@@ -12,7 +12,9 @@ SenseVoiceSmall は中国語（普通話・広東語）、英語、日本語、�
 
 **自分のファイルを端末上で処理する**
 
-- **[ブラウザで音声や動画に字幕を付ける](https://funaudiollm-sensevoice-web.static.hf.space/)** · サンプルまたは最長 5 分、最大 32 MB のファイルを選択し、文字を修正して TXT、SRT、WebVTT で保存できます。ファイルは端末内で処理され、初回の文字起こし時に約 256 MB をダウンロードします。[対応形式とセルフホスト手順](./web/README.md)。
+- **ブラウザで音声や動画を文字起こし**（最長 5 分、最大 32 MB）。端末内で処理し、修正後に TXT、SRT、WebVTT で保存できます。[対応形式とセルフホスト手順](./web/README.md)。
+  - **[ウェブ版を開く](https://funaudiollm-sensevoice-web.static.hf.space/)** · サンプルまたは手元のファイルを選びます。初回の文字起こし時に約 256 MB をダウンロードします。
+  - **[オフライン版の ZIP をダウンロード](https://huggingface.co/spaces/FunAudioLLM/SenseVoice-Web/resolve/main/SenseVoice-Offline.zip?download=true)**（約 245 MB）· すべて展開して `index.html` を開きます。[オフライン版の使い方](./web/portable/README.md)。
 - **[Windows 10/11 x64 でオフラインで SRT 字幕を作成](https://www.funasr.com/en/deploy/llama-cpp.html#windows-subtitles)**。ZIP のハッシュを確認し、すべて展開して `FunASR.exe` を起動します。WAV、MP3、FLAC をドロップしてください。SenseVoiceSmall を同梱し、Python なしで CPU 上で動作します。
 - **CPU で 6 秒の音声を書き起こす。** Linux または Apple シリコン搭載の Mac で [CLI をダウンロード](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6)し、[サンプルを実行](https://www.funasr.com/en/llama-cpp.html#sensevoice-cpu)します。Q8 モデル、音声区間検出モデル、音声ファイルの合計は約 256 MB です。`--srt` を付けると字幕を出力できます。マイクでリアルタイム字幕を試すには、[サーバーをソースからビルド](./runtime/llama.cpp/sensevoice-server/README.md#try-live-captions-on-cpu)してください。
 - [Python と CPU で短い WAV を文字起こしする](#python-cpu)。リポジトリをクローンせずに、任意のフォルダーから実行できます。
