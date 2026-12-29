@@ -962,8 +962,8 @@ class SenseVoiceSmall(nn.Module):
 
                 logits_speech = ctc_logits[i, 4:length].clone()
 
-                pred = logits_speech.argmax(-1).cpu()
-                logits_speech[pred==self.blank_id, self.blank_id] = 0
+                is_blank = logits_speech.argmax(-1) == self.blank_id
+                logits_speech[:, self.blank_id].masked_fill_(is_blank, 0)
 
                 align = ctc_forced_align(
                     logits_speech.unsqueeze(0).float(),
@@ -974,14 +974,15 @@ class SenseVoiceSmall(nn.Module):
                     ignore_id=self.ignore_id,
                 )
 
-                pred = groupby(align[0, :encoder_out_lens[i]])
+                # Read the alignment once, before grouping frames in Python.
+                pred = groupby(align[0, :length].tolist())
                 _start = 0
                 token_id = 0
-                ts_max = encoder_out_lens[i] - 4
+                ts_max = length - 4
                 for pred_token, pred_frame in pred:
                     _end = _start + len(list(pred_frame))
                     if pred_token != self.blank_id:
-                        if token_id >= len(token_ids) or int(pred_token) != token_ids[token_id]:
+                        if token_id >= len(token_ids) or pred_token != token_ids[token_id]:
                             raise ValueError("CTC alignment does not match the decoded token sequence")
                         owner = token_owners[token_id]
                         ts_left = max((_start*60-30)/1000, 0)

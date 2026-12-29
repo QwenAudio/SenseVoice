@@ -133,11 +133,13 @@ class TimestampContractTest(unittest.TestCase):
         methods = load_model_methods()
         blank = 7
         # Zero is a regular token in this vocabulary. Two blank frames separate
-        # the words and a trailing blank must not extend the second word.
-        frames = [1, 2, 3, 4, 5, blank, blank, 0, blank]
+        # the words. Both zero frames belong to B, but the trailing blank does not.
+        frames = [1, 2, 3, 4, 5, blank, blank, 0, 0, blank]
         logits = torch.full((1, len(frames), 8), -10.0)
         for frame, token in enumerate(frames):
-            logits[0, frame, token] = 0.0
+            logits[0, frame, token] = -1.0
+        align = Mock(wraps=ctc_forced_align)
+        methods["ctc_forced_align"] = align
         model = SimpleNamespace(
             lid_dict={"zh": 0}, textnorm_dict={"woitn": 0},
             embed=lambda ids: torch.zeros(*ids.shape, 8),
@@ -152,13 +154,16 @@ class TimestampContractTest(unittest.TestCase):
             tokens2ids=lambda tokens: [[5], [0]],
         )
         results, _ = methods["inference"](
-            model, torch.zeros(1, 5, 8), torch.tensor([5]), key=["sample"],
+            model, torch.zeros(1, 6, 8), torch.tensor([6]), key=["sample"],
             tokenizer=tokenizer, data_type="fbank", device="cpu",
             language="zh", output_timestamp=True,
         )
+        # Only frames where blank wins should have its score raised to zero.
+        blank_scores = align.call_args.args[0][0, :, blank]
+        self.assertEqual(blank_scores.tolist(), [-10.0, 0.0, 0.0, -10.0, -10.0, 0.0])
         tokenizer.decode.assert_called_once_with([1, 2, 3, 4, 5, 0])
         self.assertEqual(results[0]["words"], ["A", "B"])
-        self.assertEqual(results[0]["timestamp"], [[0, 30], [150, 210]])
+        self.assertEqual(results[0]["timestamp"], [[0, 30], [150, 270]])
 
     def test_batch_alignment_uses_each_items_length(self):
         methods = load_model_methods()
