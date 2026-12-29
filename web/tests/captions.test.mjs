@@ -38,6 +38,20 @@ test('manual line breaks survive repeated edits without splitting cues or changi
   assert.deepEqual(applyEdits(again, ['甲乙。', '甲乙。']), parts);
 });
 
+test('correcting punctuation before or after wrapping gives the same transcript', () => {
+  const text = '这是一个篇章的结束，';
+  const parts = [{ text, cues: [cue(text)] }];
+  const wrapped = applyEdits(parts, ['这是一个\n篇章的结束，']);
+  const corrected = applyEdits(parts, ['这是一个篇章的结束。']);
+  const lines = ['这是一个\n篇章的结束。'];
+  const result = applyEdits(wrapped, lines);
+  assert.equal(result[0].text, corrected[0].text);
+  assert.deepEqual(result, applyEdits(corrected, lines));
+
+  const spaced = applyEdits([{ text: 'One two', cues: [cue('One two')] }], ['One\ntwo']);
+  assert.equal(applyEdits(spaced, ['One\ntwo.'])[0].text, 'One two.');
+});
+
 test('empty or missing lines cannot silently remove a cue', () => {
   const parts = [{ text: 'Before', cues: [cue('Before')] }];
   assert.throws(() => applyEdits(parts, [' \n']), RangeError);

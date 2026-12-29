@@ -139,12 +139,16 @@ export function applyEdits(parts, lines) {
       const { plain = cue.text, ...rest } = cue;
       const start = part.text.indexOf(plain, cursor);
       if (start < 0) throw new RangeError('Caption outside transcript');
-      // Preserve the original transcript when wrapping text without spaces.
-      const replacement = rows.join('') === plain ? plain : rows.join(' ');
+      const wrapped = rows.join('\n');
+      const joined = rows.join('');
+      // Punctuation edits should keep the separator of an existing wrap.
+      const keepJoined = cue.text.replaceAll('\n', '') === cue.plain &&
+        wrapped.replace(/\p{P}/gu, '') === cue.text.replace(/\p{P}/gu, '');
+      const replacement = joined === plain || keepJoined ? joined : rows.join(' ');
       text += part.text.slice(cursor, start) + replacement;
       cursor = start + plain.length;
       if (rows.length === 1) return { ...rest, text: replacement };
-      return { ...rest, text: rows.join('\n'), plain: replacement };
+      return { ...rest, text: wrapped, plain: replacement };
     });
     return { ...part, text: text + part.text.slice(cursor), cues };
   });
