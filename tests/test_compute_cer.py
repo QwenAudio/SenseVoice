@@ -159,7 +159,7 @@ class ScoringCoverageTest(unittest.TestCase):
 
     def test_invalid_reference_duration_keeps_cer_and_other_timings(self) -> None:
         """An unusable audio duration must not affect the other timing pairs."""
-        for duration in (None, "unknown", 0, -1, "NaN", "inf", 10**400):
+        for duration in (None, True, False, "unknown", 0, -1, "NaN", "inf", 10**400):
             with self.subTest(duration=duration):
                 refs = [
                     {"id": "a", "ref": "甲", "duration": "2"},
