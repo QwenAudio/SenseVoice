@@ -461,7 +461,7 @@ If a proxy rejects range requests, set `MODELSCOPE_DOWNLOAD_PARALLEL_WORKERS=1` 
 If the server cannot reach ModelScope, copy a complete, trusted
 [SenseVoiceSmall snapshot](https://www.modelscope.cn/models/iic/SenseVoiceSmall)
 to `$HOME/models/SenseVoiceSmall`. Place `model.pt`, `config.yaml`, `configuration.json`,
-`am.mvn` and the `.bpe.model` file directly in that directory. Build the image while
+`am.mvn` and `chn_jpn_yue_eng_ko_spectok.bpe.model` directly in that directory. Build the image while
 online. Stop any service using port 50000 before running it.
 
 ```bash
@@ -470,6 +470,16 @@ docker run --rm --pull=never -p 127.0.0.1:50000:50000 \
   --mount "type=bind,source=$HOME/models/SenseVoiceSmall,target=/weights,readonly" \
   -e SENSEVOICE_MODEL_DIR=/weights sensevoice-cpu
 ```
+
+To use the same folder with Compose, run this **instead of** `docker run`.
+The override mounts the snapshot read-only and fails if the folder is missing.
+
+```bash
+export SENSEVOICE_HOST_MODEL_DIR="$HOME/models/SenseVoiceSmall"
+docker compose -f docker-compose.yaml -f docker-compose.local.yaml up --build --wait
+```
+
+Stop the service with `docker compose -f docker-compose.yaml -f docker-compose.local.yaml down`.
 
 Send the same WAV request from another terminal. The mount is read-only.
 For FastAPI outside Docker, set `export SENSEVOICE_MODEL_DIR="$HOME/models/SenseVoiceSmall"`

@@ -396,6 +396,20 @@ curl -fsS -F 'files=@runtime/llama.cpp/tests/sample.wav' http://127.0.0.1:50000/
 ダウンロードが進んでいる場合は、完了後に `docker compose ps` で状態を確認してください。
 プロキシが範囲リクエストを拒否する場合は、環境変数 `MODELSCOPE_DOWNLOAD_PARALLEL_WORKERS=1` を設定してから、同じ起動コマンドを実行してください。
 
+### 手元のモデルで CPU サーバーを起動する
+
+信頼できる [SenseVoiceSmall](https://www.modelscope.cn/models/iic/SenseVoiceSmall) の
+`model.pt`、`config.yaml`、`configuration.json`、`am.mvn`、`chn_jpn_yue_eng_ko_spectok.bpe.model`
+を同じディレクトリに置きます。イメージのビルドにはネット接続が必要です。
+ポート 50000 を空けてから以下を実行すると、モデルを読み取り専用でマウントできます。
+
+```bash
+export SENSEVOICE_HOST_MODEL_DIR="$HOME/models/SenseVoiceSmall"
+docker compose -f docker-compose.yaml -f docker-compose.local.yaml up --build --wait
+```
+
+停止するには `docker compose -f docker-compose.yaml -f docker-compose.local.yaml down` を実行します。
+
 ### NVIDIA GPU 版
 
 CPU 版を停止してポート 50000 を解放し、NVIDIA コンテナランタイムと CUDA 版の Dockerfile を使用します。
