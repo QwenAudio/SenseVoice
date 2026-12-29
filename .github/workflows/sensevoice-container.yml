@@ -109,6 +109,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Build the CPU image and check the bundled recording
+        # Avoid concurrent range requests for the model on cold CI runners.
+        env:
+          MODELSCOPE_DOWNLOAD_PARALLEL_WORKERS: "1"
         run: |
           docker compose up --build --wait --wait-timeout 660
           docker compose exec -T sensevoice python -c "import torch; assert torch.version.cuda is None"
