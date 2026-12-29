@@ -3,6 +3,49 @@ const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 
+// Split the second saved line at 4 seconds without running the model.
+async function checkSplit(page, player, stereo) {
+  const lines = page.locator('.cue span');
+  const before = await lines.allTextContents();
+  const field = page.locator('.cue textarea').nth(1);
+  const split = page.locator('.cue .split').nth(1);
+  await player.evaluate(el => { el.pause(); el.currentTime = 4; });
+  await page.click('#edit');
+  await field.evaluate(el => el.setSelectionRange(0, 0));
+  await split.click();
+  assert.equal(await page.locator('.cue textarea').count(), 3);
+  assert.ok(await page.locator('.cue small').nth(1).textContent());
+  await field.evaluate(el => el.setSelectionRange(4, 4));
+  await split.click();
+  assert.equal(await page.locator('.cue textarea').count(), 4);
+  await page.click('#cancel');
+  assert.deepEqual(await lines.allTextContents(), before);
+
+  await page.click('#edit');
+  await field.evaluate(el => el.setSelectionRange(4, 4));
+  await split.click();
+  await page.click('#apply');
+  const label = stereo ? '[R] ' : '';
+  assert.deepEqual(await lines.allTextContents(), [
+    before[0], label + '这是一个', label + (stereo ? '篇章的结束。' : '篇章的结束，'), before[2],
+  ]);
+  if (!stereo) {
+    const bounds = await player.evaluate(el => {
+      const cues = el.textTracks[0].cues;
+      return [cues.length, cues[1].endTime, cues[2].startTime];
+    });
+    assert.deepEqual(bounds, [4, 4, 4]);
+  }
+  for (const kind of ['srt', 'vtt']) {
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click('#' + kind)]);
+    const data = await fs.readFile(await file.path(), 'utf8');
+    const time = kind === 'srt' ? '00:00:04,000' : '00:00:04.000';
+    assert.ok(data.includes(' --> ' + time + '\n' + label + '这是一个\n'));
+    assert.ok(data.includes(time + ' --> '));
+    assert.ok(data.includes('\n' + label + '篇章的结束'));
+  }
+}
+
 async function check(browser) {
   const page = await browser.newPage({ acceptDownloads: true });
   const base = 'http://127.0.0.1:' + (process.env.PORT || 8080);
@@ -50,6 +93,11 @@ async function check(browser) {
   assert.ok(await page.isHidden('#video-info'));
   assert.ok(await page.isVisible('#status.error'));
   await page.context().setOffline(false);
+  await page.goto(base + '/?demo=video');
+  await page.waitForSelector('#result:visible');
+  await page.context().setOffline(true);
+  await checkSplit(page, clip, false);
+  await page.context().setOffline(false);
   await page.goto(base + '/?demo=stereo&lang=zh');
   await page.waitForSelector('#result:visible');
   assert.equal(await page.inputValue('#channel'), 'both');
@@ -57,6 +105,7 @@ async function check(browser) {
   assert.ok(requests.some(url => url.endsWith('/example/alternating.wav')));
   assert.ok(requests.every(url => !url.includes('/assets/') && !url.endsWith('worker.mjs')));
   await page.context().setOffline(true);
+  await checkSplit(page, page.locator('#audio'), true);
   await page.click('#edit');
   assert.ok(await page.isDisabled('#channel'));
   await page.locator('textarea').nth(1).fill('Right\nside');

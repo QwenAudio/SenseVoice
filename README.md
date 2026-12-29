@@ -9,7 +9,7 @@ SenseVoiceSmall transcribes Mandarin, Cantonese, English, Japanese and Korean. I
 
 - [Label two speakers in one recording](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=speakers) · Select **Label speakers on CPU**. Do both readings of *I did go* get the same ID? Edit the labels and download the SRT. The Space processes uploads on its server.
 - **[Same words, different tone](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=emotion)** · Listen to two readings of the same sentence. Which sounds happier? Select **Compare both on CPU** to see the transcripts and predicted emotion tags side by side. No upload or installation needed.
-- [Edit saved captions on a 9-second video](https://funaudiollm-sensevoice-web.static.hf.space/?demo=video) · [Edit a stereo transcript with left and right labels](https://funaudiollm-sensevoice-web.static.hf.space/?demo=stereo) · Both previews use saved captions. No model download.
+- [Edit saved captions on a 9-second video](https://funaudiollm-sensevoice-web.static.hf.space/?demo=video) · [Edit a stereo transcript with left and right labels](https://funaudiollm-sensevoice-web.static.hf.space/?demo=stereo) · No model download. Pause at 4 seconds and choose **Edit text**. Place the cursor between 个 and 篇 in the second caption, select **Split here**, then **Apply edits**. Save as SRT or WebVTT.
 
 **Use your own files locally**
 

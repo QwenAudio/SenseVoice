@@ -8,7 +8,7 @@ SenseVoiceSmall は中国語（普通話・広東語）、英語、日本語、�
 
 - [1 本の録音で 2 人の発話を区別する](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=speakers) · **Label speakers on CPU** を押して、*I did go* と読む 2 つの箇所に同じ番号が付くか確認します。字幕を修正して SRT を保存できます。アップロードした音声はサーバーで処理されます。
 - **[同じ言葉、違う声の調子](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=emotion)** · 同じ英文を読んだ 2 つの音声を聞いてみましょう。どちらが楽しそうに聞こえますか？ **Compare both on CPU** を押すと、書き起こしとモデルが予測した感情ラベルを並べて確認できます。インストールも録音のアップロードも不要です。
-- [9 秒の動画で保存済みの字幕を編集](https://funaudiollm-sensevoice-web.static.hf.space/?demo=video) · [左右のチャンネル別に字幕を編集](https://funaudiollm-sensevoice-web.static.hf.space/?demo=stereo) · どちらも保存済みの字幕を使うので、モデルのダウンロードは不要です。
+- [9 秒の動画で保存済みの字幕を編集](https://funaudiollm-sensevoice-web.static.hf.space/?demo=video) · [左右のチャンネル別に字幕を編集](https://funaudiollm-sensevoice-web.static.hf.space/?demo=stereo) · どちらも保存済みの字幕を使うため、モデルのダウンロードは不要です。4 秒で一時停止し、**Edit text** を選びます。2 つ目の字幕の「个」と「篇」の間にカーソルを置き、**Split here** を押します。**Apply edits** で確定すると SRT または WebVTT を保存できます。
 
 **自分のファイルを端末上で処理する**
 

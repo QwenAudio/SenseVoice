@@ -98,6 +98,13 @@ footer span{margin-right:auto}
 .cue span{white-space:pre-line;overflow-wrap:anywhere}
 .cue textarea{flex:1;min-width:0;resize:vertical;font:inherit;color:var(--ink);border:1px solid #93ab9e;border-radius:8px;padding:7px 9px}
 .cue textarea[aria-invalid=true]{border-color:#a22918}
+.cue.editing{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:stretch;gap:6px 12px}
+.cue.editing textarea{grid-area:1/2/3/3;width:100%}
+.cue.editing button{justify-content:center;min-height:36px}
+.cue.editing .split{background:#dff1e6;font-family:inherit}
+.cue.editing .split:hover{background:#c9e8d6}
+.cue.editing small{grid-column:1/-1;color:#a22918;font-size:.88rem}
+.cue.editing small:empty{display:none}
 #apply{color:#fff;background:#176954}
 @media(max-width:600px){
   .result .row{justify-content:flex-start}
