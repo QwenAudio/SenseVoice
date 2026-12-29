@@ -2,6 +2,12 @@
 
 [Open SenseVoice Web](https://funaudiollm-sensevoice-web.static.hf.space/) · [中文版](https://funaudiollm-sensevoice-web.static.hf.space/?lang=zh) · [Space](https://huggingface.co/spaces/FunAudioLLM/SenseVoice-Web)
 
+## Transcribe without an internet connection
+
+[Get SenseVoice Offline](./portable/README.md) · [下载离线版](./portable/README.md#离线版)
+
+Extract the full ZIP and open `index.html` in desktop Chrome. The model is included, so the first transcription works offline. No installation or local server is needed.
+
 ## Edit an existing subtitle file
 
 [Open the local editor](https://funaudiollm-sensevoice-web.static.hf.space/?demo=edit) · [打开本地字幕编辑器](https://funaudiollm-sensevoice-web.static.hf.space/?demo=edit&lang=zh)
@@ -73,7 +79,7 @@ python3 web/prepare.py
 python3 -m http.server 8080 --bind 127.0.0.1 --directory web
 ```
 
-Open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). For the saved preview alone you can skip preparation and open [the sample](http://127.0.0.1:8080/?demo=video). Append `?lang=zh` to open the Chinese interface. For a network deployment, serve the static files over **HTTPS** so the worker can verify the model with Web Crypto. Serve `.mjs` as JavaScript and `.wasm` as `application/wasm`. Opening the file directly or using plain HTTP on a LAN address will fail.
+Open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). For the saved preview alone you can skip preparation and open [the sample](http://127.0.0.1:8080/?demo=video). Append `?lang=zh` to open the Chinese interface. For a network deployment, serve the static files over **HTTPS** so the worker can verify the model with Web Crypto. Serve `.mjs` as JavaScript and `.wasm` as `application/wasm`. This server build requires localhost or HTTPS. To open `index.html` directly, use [the offline ZIP](./portable/README.md).
 
 For a host with no network access, prepare the assets on a connected machine and copy `index.html`, `style.css`, the top-level `.mjs` files, `example/` and `assets/` together. Include the [MIT license](../LICENSE), [model license](../MODEL_LICENSE.md) and the runtime and third-party notices in `assets/ORT-LICENSE.txt`. Run `python3 web/prepare.py --help` for options to use local copies of the upstream files.
 

@@ -1,3 +1,5 @@
+import { readClip } from './platform.mjs';
+
 // Captions exported by SenseVoice Web on the two encodings of the same
 // FunClip recording. Codec delay affects the time boundaries.
 const lines = ['这并不是告别，', '这是一个篇章的结束，', '也是新篇章的开始。'];
@@ -17,9 +19,7 @@ const formats = [
 // The same recording, with successive phrases on the left, right and left.
 // Saved from the two separate model runs on the 8 kHz stereo WAV.
 export async function loadStereo(decode) {
-  const response = await fetch('./example/alternating.wav');
-  if (!response.ok) throw new Error('Stereo sample unavailable');
-  const blob = await response.blob();
+  const blob = await readClip('./example/alternating.wav');
   const decoded = await decode(blob);
   if (decoded.numberOfChannels !== 2) throw new Error('Stereo audio required');
   const parts = [
@@ -36,9 +36,7 @@ export async function loadPreview(video, decode) {
   for (const { name, type, times } of formats) {
     if (!video.canPlayType(type)) continue;
     try {
-      const response = await fetch('./example/' + name);
-      if (!response.ok) continue;
-      const blob = await response.blob();
+      const blob = await readClip('./example/' + name);
       const decoded = await decode(blob);
       const cues = lines.map((text, i) => ({
         text, start: times[i][0] / 1000, end: times[i][1] / 1000,
