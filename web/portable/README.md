@@ -1,6 +1,6 @@
 # SenseVoice Offline
 
-[Download the ZIP (about 245 MB)](https://huggingface.co/spaces/FunAudioLLM/SenseVoice-Web/resolve/main/SenseVoice-Offline.zip?download=true) · [SHA-256](https://huggingface.co/spaces/FunAudioLLM/SenseVoice-Web/resolve/main/SenseVoice-Offline.zip.sha256?download=true) · [中文](#离线版)
+[Download the ZIP (about 245 MB)](https://www.funasr.com/downloads/sensevoice/1a8d6c268544/SenseVoice-Offline.zip) · [SHA-256](https://www.funasr.com/downloads/sensevoice/1a8d6c268544/SenseVoice-Offline.zip.sha256) · [中文](#离线版)
 
 Extract the **entire** ZIP, open `SenseVoice-Offline/index.html` in a recent desktop Chrome browser and click **Transcribe sample**. Look for **滨海新区** in the transcript. You can disconnect before opening the page. The model, examples and runtime are included. No Python, account or server is needed.
 
@@ -15,7 +15,7 @@ Save the ZIP and its checksum in the same folder. On macOS run `shasum -a 256 -c
 
 ## 离线版
 
-[下载 ZIP（约 245 MB）](https://huggingface.co/spaces/FunAudioLLM/SenseVoice-Web/resolve/main/SenseVoice-Offline.zip?download=true) · [校验文件](https://huggingface.co/spaces/FunAudioLLM/SenseVoice-Web/resolve/main/SenseVoice-Offline.zip.sha256?download=true)
+[下载 ZIP（约 245 MB）](https://www.funasr.com/downloads/sensevoice/1a8d6c268544/SenseVoice-Offline.zip) · [校验文件](https://www.funasr.com/downloads/sensevoice/1a8d6c268544/SenseVoice-Offline.zip.sha256)
 
 完整解压后，用新版桌面 Chrome 打开 `SenseVoice-Offline/index.html`，切换到中文，点「转写示例」。看到「滨海新区」就可以选择自己的文件了。第一次打开前就可以断网，模型和示例已在包内，无需安装 Python、注册账号或启动服务。
 
