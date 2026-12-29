@@ -1,10 +1,12 @@
 """Exercise real multipart uploads without importing a model or downloading weights."""
 
+import os
 import runpy
 import sys
 import unittest
 from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -23,16 +25,66 @@ def encode(samples, rate, fmt="WAV"):
     return output.getvalue()
 
 
+class ModelSourceTest(unittest.TestCase):
+    def setUp(self):
+        self.hub = Mock(return_value=(Mock(), {}))
+        self.local = Mock(return_value=(Mock(), {}))
+
+    def start(self, directory=None):
+        with patch.dict(os.environ, SENSEVOICE_DEVICE="cpu"), patch.dict(sys.modules, {
+            "model": SimpleNamespace(SenseVoiceSmall=SimpleNamespace(from_pretrained=self.hub)),
+            "funasr": SimpleNamespace(AutoModel=SimpleNamespace(build_model=self.local)),
+            "funasr.utils.postprocess_utils": SimpleNamespace(rich_transcription_postprocess=str),
+        }):
+            if directory is None:
+                os.environ.pop("SENSEVOICE_MODEL_DIR", None)
+            else:
+                os.environ["SENSEVOICE_MODEL_DIR"] = str(directory)
+            runpy.run_path(str(ROOT / "api.py"))
+
+    def test_unset_uses_the_default_model(self):
+        self.start()
+        self.hub.assert_called_once_with(model="iic/SenseVoiceSmall", device="cpu")
+        self.local.assert_not_called()
+
+    def test_local_snapshot_never_uses_the_hub(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            for name in ("configuration.json", "config.yaml", "model.pt", "am.mvn",
+                         "chn_jpn_yue_eng_ko_spectok.bpe.model"):
+                (root / name).write_bytes(b"fixture")
+            self.start(root)
+            self.local.assert_called_once_with(
+                model=str(root), device="cpu", init_param=str(root / "model.pt"),
+                trust_remote_code=False,
+            )
+            self.hub.assert_not_called()
+
+    def test_incomplete_snapshot_fails_before_model_loading(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "configuration.json").write_text("{}")
+            (root / "config.yaml").write_text("model: SenseVoiceSmall")
+            (root / "model.pt").touch()
+            with self.assertRaisesRegex(FileNotFoundError, "model.pt"):
+                self.start(root)
+            with self.assertRaisesRegex(ValueError, "SENSEVOICE_MODEL_DIR"):
+                self.start("")
+            self.hub.assert_not_called()
+            self.local.assert_not_called()
+
+
 class AudioUploadTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.model = Mock()
         cls.model.inference.return_value = ([], {})
         loader = Mock(return_value=(cls.model, {}))
-        with patch.dict(sys.modules, {
+        with patch.dict(os.environ), patch.dict(sys.modules, {
             "model": SimpleNamespace(SenseVoiceSmall=SimpleNamespace(from_pretrained=loader)),
             "funasr.utils.postprocess_utils": SimpleNamespace(rich_transcription_postprocess=str),
         }):
+            os.environ.pop("SENSEVOICE_MODEL_DIR", None)
             cls.client = TestClient(runpy.run_path(str(ROOT / "api.py"))["app"])
 
     def setUp(self):

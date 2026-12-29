@@ -412,6 +412,24 @@ curl -fsS -F 'files=@runtime/llama.cpp/tests/sample.wav' http://127.0.0.1:50000/
 `docker compose ps` 检查服务。如果代理拒绝分段下载，在终端设置环境变量
 `MODELSCOPE_DOWNLOAD_PARALLEL_WORKERS=1`，再执行上面的启动命令。
 
+### 使用本地权重启动 CPU 服务
+
+如果服务器无法访问 ModelScope，可以提前把完整、可信的
+[SenseVoiceSmall 模型](https://www.modelscope.cn/models/iic/SenseVoiceSmall)
+放到 `$HOME/models/SenseVoiceSmall` 目录。目录下应直接包含 `model.pt`、`config.yaml`、
+`configuration.json`、`am.mvn` 和 `.bpe.model` 文件。先联网构建镜像，运行前请释放 50000 端口。
+
+```bash
+docker build -f Dockerfile.cpu -t sensevoice-cpu .
+docker run --rm --pull=never -p 127.0.0.1:50000:50000 \
+  --mount "type=bind,source=$HOME/models/SenseVoiceSmall,target=/weights,readonly" \
+  -e SENSEVOICE_MODEL_DIR=/weights sensevoice-cpu
+```
+
+模型目录以只读方式挂载。启动后在另一个终端执行上面的 WAV 请求。
+直接用 FastAPI 时，在启动 Uvicorn 前执行 `export SENSEVOICE_MODEL_DIR="$HOME/models/SenseVoiceSmall"`。
+缺少文件时服务会停止启动并提示文件名。取消设置该变量即可恢复默认下载方式。
+
 ### 使用 NVIDIA GPU
 
 先停止 CPU 服务，释放 50000 端口。安装 NVIDIA 容器运行时后，使用 CUDA 镜像。
