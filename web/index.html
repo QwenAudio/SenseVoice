@@ -30,20 +30,31 @@
     <div class="kicker"><span></span><span data-zh="在你的设备上运行">ON YOUR DEVICE</span></div>
     <h1 id="headline" data-zh="为录音和视频生成字幕">Caption audio and video.</h1>
     <p id="subtitle" data-zh="用浏览器转写普通话、粤语、英语、日语和韩语。文件留在本机。">Transcribe Mandarin, Cantonese, English, Japanese or Korean in your browser. Your files stay on this device.</p>
-    <button id="preview" data-zh="看 9 秒字幕样片 · 免下载模型">Preview a 9-second video · No model download</button>
+    <div class="tools">
+      <button id="preview" data-zh="看 9 秒字幕样片 · 免下载模型">Preview a 9-second video · No model download</button>
+      <a id="try-clip" href="?demo=video" target="_blank" rel="noopener" data-zh="试改 9 秒样片" hidden>Try the 9-second sample</a>
+      <a id="editor" target="_blank" rel="noopener" href="?demo=edit" data-zh="校对已有的 SRT 或 VTT 字幕">Edit an existing SRT or VTT</a>
+    </div>
   </div>
   <noscript>Enable JavaScript to run the speech model on your device.</noscript>
   <section class="card" id="drop">
     <div class="row">
-      <h2 data-zh="媒体文件">Media</h2>
+      <h2 id="media-label" data-zh="媒体文件">Media</h2>
+      <button type="button" id="open-subtitles" class="primary" data-zh="打开字幕" hidden>Open subtitles</button>
+      <input id="subtitles" type="file" accept=".srt,.vtt" hidden>
       <button id="sample" hidden data-zh="录音示例">Audio sample</button>
       <button id="choose" class="outline" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14h16V8H11L8 5ZM4 10h16"/></svg>
-        <span data-zh="选择文件">Choose file</span>
+        <span id="file-label" data-zh="选择文件">Choose file</span>
       </button>
       <input id="file" type="file" accept="audio/*,video/mp4,video/webm,.wav,.mp3,.m4a,.ogg,.webm,.flac,.mp4,.mov" hidden>
     </div>
-    <div class="player">
+    <div id="import-info" hidden>
+      <p id="caption-name" dir="auto"></p>
+      <p class="tip" data-zh="可一起拖入一份纯文本 SRT 或 WebVTT 和对应的音视频。字幕需为 UTF-8，最大 1 MB，最多 2,000 条。">Drop a plain SRT or WebVTT here, optionally with its media file. Use UTF-8, up to 1 MB and 2,000 cues.</p>
+      <p id="import-error" role="alert"></p>
+    </div>
+    <div class="player" id="player">
       <audio id="audio" preload="metadata"></audio>
       <div class="track">
         <span id="name" dir="auto">Mandarin sample</span><span id="duration">0:00</span>
@@ -111,7 +122,7 @@
     <div id="tags"></div>
     <div id="lines"></div>
     <p id="copied" role="status"></p>
-    <p class="tip" data-zh="点击时间可回听。字幕时间和情绪标签是模型估计值，请在使用前核对。">Click a time to listen. Subtitle times and emotion labels are model estimates. Check them before use.</p>
+    <p class="tip" id="listen-tip" data-zh="点击时间可回听。字幕时间和情绪标签是模型估计值，请在使用前核对。">Click a time to listen. Subtitle times and emotion labels are model estimates. Check them before use.</p>
   </section>
   <aside>
     <strong data-zh="想在自己的应用中使用？">Building your own app?</strong>

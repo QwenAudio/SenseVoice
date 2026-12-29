@@ -2,6 +2,17 @@
 
 [Open SenseVoice Web](https://funaudiollm-sensevoice-web.static.hf.space/) · [中文版](https://funaudiollm-sensevoice-web.static.hf.space/?lang=zh) · [Space](https://huggingface.co/spaces/FunAudioLLM/SenseVoice-Web)
 
+## Edit an existing subtitle file
+
+[Open the local editor](https://funaudiollm-sensevoice-web.static.hf.space/?demo=edit) · [打开本地字幕编辑器](https://funaudiollm-sensevoice-web.static.hf.space/?demo=edit&lang=zh)
+
+1. Choose **Open subtitles**. Use a plain UTF-8 SRT or WebVTT file with up to 2,000 cues and 1 MB. You can also drop the subtitles and media together.
+2. Optionally choose **Add media**. Click a timestamp to play from that line. This uses the browser player, so playback depends on codec support. The transcription limits of 5 minutes and 32 MB do not apply to playback.
+3. Choose **Edit text**, correct the lines and choose **Apply edits**. With media attached, you can also [split a caption](#split-a-caption-at-the-current-time).
+4. Download a copy before closing the tab. For example, open `talk.srt` and choose **Save VTT** to get `talk-edited.vtt`. **Save TXT** omits the timestamps.
+
+Files stay in the browser. You can disconnect after opening the editor. It skips the model download. Imported cues must be in start-time order and may overlap. Use plain text without styles, cue settings, regions or comments. Export generates new SRT numbers and omits WebVTT identifiers.
+
 ## Try subtitles without downloading a model
 
 [Open the 9-second video](https://funaudiollm-sensevoice-web.static.hf.space/?demo=video) · [试改样片字幕](https://funaudiollm-sensevoice-web.static.hf.space/?demo=video&lang=zh)
@@ -82,11 +93,12 @@ For an optional end-to-end check, start the local server above, then run these c
 ```sh
 npm install --no-save --no-package-lock playwright
 npx playwright install chromium
+node tests/editor.cjs
 node tests/preview.cjs
 node tests/browser.cjs
 ```
 
-The preview test works without model assets. To check video transcription and the caption track too, run `VIDEO_SAMPLE=example/chapters.webm node tests/browser.cjs` with a short video containing speech. Use a codec supported by the test browser, such as VP8 with Opus.
+The editor and preview tests work without model assets. To check video transcription and the caption track too, run `VIDEO_SAMPLE=example/chapters.webm node tests/browser.cjs` with a short video containing speech. Use a codec supported by the test browser, such as VP8 with Opus.
 
 ## Sample credits
 
