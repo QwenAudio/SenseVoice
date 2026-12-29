@@ -65,7 +65,8 @@ Use clips from 0.25 seconds to 5 minutes, up to 32 MB. WAV and MP3 are good star
 ## What runs on your device
 
 - The first transcription downloads about 256 MB of public files. A recent desktop browser with WebAssembly SIMD and enough free memory is recommended. No GPU or account is required.
-- The app reads the selected file in memory. It sends no audio, filenames or transcripts to a server. The host and its CDN serve public assets. The app checks the SHA-256 digest of the model and caches it when browser storage allows.
+- If the model download stops early, keep the tab open. The app retries up to twice and requests the remaining bytes. If the server sends the entire file, the progress bar starts over. Stopping transcription or reloading the page discards the partial download.
+- The app reads the selected file in memory. It sends no audio, filenames or transcripts to a server. The host and its CDN serve public assets. The app checks the model’s SHA-256 digest before use and caches the verified file when browser storage allows. A damaged cache entry triggers a fresh download.
 - Keep this tab open after the first successful transcription to process more files offline. Reloading can require a connection. To remove the cached model, clear site data in your browser.
 - A worker runs the [quantized model](https://modelscope.cn/models/iic/SenseVoiceSmall-onnx) with ONNX Runtime Web on one CPU thread. Web Audio resamples the recording to 16 kHz. The default mixes all channels to mono. Separate transcription runs the same model once for each channel. Longer clips are split near lower-energy regions into windows up to 25 seconds.
 - Subtitle times are estimates based on CTC frames spaced 60 ms apart. Review cue boundaries, especially around pauses and split points. Emotion and event labels are predictions. This demo does not assign speaker IDs.
