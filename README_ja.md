@@ -1,6 +1,6 @@
 # SenseVoice
 
-「[简体中文](./README_zh.md)」|「[English](./README.md)」|「日本語」
+「[简体中文](./README_zh.md)」|「[English](./README.md)」|「日本語」|「[Türkçe](./README_tr.md)」
 
 SenseVoiceSmall は中国語（普通話・広東語）、英語、日本語、韓国語の音声を文字に起こし、言語や感情、音響イベントを推定します。
 
