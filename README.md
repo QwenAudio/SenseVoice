@@ -220,6 +220,20 @@ python long_audio_no_vad.py meeting.mp3 \
 
 Use `--chunks-output` to choose a different JSONL file. Both output options take filenames. Keep the input audio, transcript and chunk records at three distinct paths.
 
+To recheck a passage from 10:00 up to 10:45, select a range directly in the
+recording. This runs inference only on the selected audio and keeps the
+original recording times in `passage.chunks.jsonl`.
+
+```bash
+python long_audio_no_vad.py meeting.mp3 --device cpu \
+  --start-ms 600000 --end-ms 645000 --output passage.txt
+```
+
+Both bounds are in milliseconds. The start is inclusive and defaults to zero.
+Omit the exclusive end to continue through the rest of the recording. FFmpeg
+decodes from the beginning and trims after conversion to mono 16 kHz audio,
+so a late start still incurs decoding time.
+
 If FFmpeg reports a decoding error or returns no audio frames, the script leaves both outputs untouched. Silent audio still counts as input.
 
 The merged transcript removes only exact text repeated across adjacent window
