@@ -1,6 +1,6 @@
 # SenseVoice in the browser
 
-[Open SenseVoice Web](https://funaudiollm-sensevoice-web.static.hf.space/) · [中文版](https://funaudiollm-sensevoice-web.static.hf.space/?lang=zh) · [Space](https://huggingface.co/spaces/FunAudioLLM/SenseVoice-Web)
+[Open SenseVoice Web](https://www.funasr.com/tools/sensevoice/) · [中文版](https://www.funasr.com/tools/sensevoice/?lang=zh) · [Hugging Face mirror](https://funaudiollm-sensevoice-web.static.hf.space/) · [Space](https://huggingface.co/spaces/FunAudioLLM/SenseVoice-Web)
 
 ## Transcribe without an internet connection
 
@@ -10,7 +10,7 @@ Extract the full ZIP and open `index.html` in desktop Chrome. The model is inclu
 
 ## Edit an existing subtitle file
 
-[Open the local editor](https://funaudiollm-sensevoice-web.static.hf.space/?demo=edit) · [打开本地字幕编辑器](https://funaudiollm-sensevoice-web.static.hf.space/?demo=edit&lang=zh)
+[Open the local editor](https://www.funasr.com/tools/sensevoice/?demo=edit) · [打开本地字幕编辑器](https://www.funasr.com/tools/sensevoice/?demo=edit&lang=zh)
 
 1. Choose **Open subtitles**. Use a plain UTF-8 SRT or WebVTT file with up to 2,000 cues and 1 MB. You can also drop the subtitles and media together.
 2. Optionally choose **Add media**. Click a timestamp to play from that line. This uses the browser player, so playback depends on codec support. The transcription limits of 5 minutes and 32 MB do not apply to playback.
@@ -21,7 +21,7 @@ Files stay in the browser. You can disconnect after opening the editor. It skips
 
 ## Try subtitles without downloading a model
 
-[Open the 9-second video](https://funaudiollm-sensevoice-web.static.hf.space/?demo=video) · [试改样片字幕](https://funaudiollm-sensevoice-web.static.hf.space/?demo=video&lang=zh)
+[Open the 9-second video](https://www.funasr.com/tools/sensevoice/?demo=video) · [试改样片字幕](https://www.funasr.com/tools/sensevoice/?demo=video&lang=zh)
 
 ### Split a caption at the current time
 
@@ -45,7 +45,7 @@ For example, if a Japanese line is too wide in a video editor, wrap it after the
 
 ## Transcribe the two sides of a call
 
-[Try the 8 kHz stereo example](https://funaudiollm-sensevoice-web.static.hf.space/?demo=stereo) · [试改双声道字幕](https://funaudiollm-sensevoice-web.static.hf.space/?demo=stereo&lang=zh)
+[Try the 8 kHz stereo example](https://www.funasr.com/tools/sensevoice/?demo=stereo) · [试改双声道字幕](https://www.funasr.com/tools/sensevoice/?demo=stereo&lang=zh)
 
 Play the sample and follow the three lines marked `[L]`, `[R]`, `[L]`. One voice alternates between channels so you can check the timing. Try the same split at 4 seconds. Both halves keep the `[R]` label. **Run model on WAV** repeats the transcription locally.
 
