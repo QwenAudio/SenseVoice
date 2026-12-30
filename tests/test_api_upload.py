@@ -78,7 +78,6 @@ class AudioUploadTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.model = Mock()
-        cls.model.inference.return_value = ([], {})
         loader = Mock(return_value=(cls.model, {}))
         with patch.dict(os.environ), patch.dict(sys.modules, {
             "model": SimpleNamespace(SenseVoiceSmall=SimpleNamespace(from_pretrained=loader)),
@@ -88,7 +87,7 @@ class AudioUploadTest(unittest.TestCase):
             cls.client = TestClient(runpy.run_path(str(ROOT / "api.py"))["app"])
 
     def setUp(self):
-        self.model.reset_mock()
+        self.model.inference = Mock(return_value=([], {}))
 
     def test_wav_and_mp3_without_torchcodec(self):
         mono = torch.sin(torch.arange(16000) * 0.1) * 0.25
@@ -115,8 +114,8 @@ class AudioUploadTest(unittest.TestCase):
     def test_clean_text_preserves_speech_between_tags(self):
         raw = "<|zh|><|NEUTRAL|>你好<|en|><|Speech|>hello"
         result = ([{"key": "test.wav", "text": raw}], {})
-        wav = encode(torch.zeros(1600), 16000)
-        with patch.object(self.model.inference, "return_value", result):
+        wav = encode(torch.full((1600,), 0.125), 16000)
+        with patch.object(self.model, "inference", return_value=result):
             response = self.client.post("/api/v1/asr", files={"files": ("test.wav", wav)})
         self.assertEqual(response.status_code, 200)
         item = response.json()["result"][0]
@@ -124,7 +123,7 @@ class AudioUploadTest(unittest.TestCase):
         self.assertEqual(item["clean_text"], "你好hello")
 
     def test_word_timestamps_are_per_upload_and_per_request(self):
-        wav = encode(torch.zeros(1600), 16000)
+        wav = encode(torch.full((1600,), 0.125), 16000)
         files = [("files", ("a.wav", wav)), ("files", ("b.wav", wav))]
 
         def transcribe(*, key, output_timestamp=False, **options):
@@ -134,7 +133,7 @@ class AudioUploadTest(unittest.TestCase):
                 results[1].update(words=[], timestamp=[])
             return results, {}
 
-        with patch.object(self.model.inference, "side_effect", transcribe):
+        with patch.object(self.model, "inference", side_effect=transcribe):
             response = self.client.post(
                 "/api/v1/asr", files=files, data={"keys": "speech,quiet", "output_timestamp": "true"}
             )
@@ -152,11 +151,72 @@ class AudioUploadTest(unittest.TestCase):
                     self.assertNotIn("words", item)
 
     def test_custom_keys_follow_upload_order(self):
-        wav = encode(torch.zeros(1600), 16000)
+        wav = encode(torch.full((1600,), 0.125), 16000)
         files = [("files", ("audio.wav", wav)), ("files", ("audio.wav", wav))]
         response = self.client.post("/api/v1/asr", files=files, data={"keys": "right,left"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.model.inference.call_args.kwargs["key"], ["right", "left"])
+
+    def test_silent_uploads_need_no_inference(self):
+        mono = encode(torch.zeros(32000), 16000)
+        stereo = encode(torch.zeros(8000, 2), 8000)
+        files = [("files", ("first.wav", mono)), ("files", ("second.wav", stereo))]
+        for enabled in (False, True):
+            response = self.client.post(
+                "/api/v1/asr", files=files, data={"output_timestamp": str(enabled).lower()}
+            )
+            self.assertEqual(response.status_code, 200)
+            expected = [
+                {"key": name, "text": "", "raw_text": "", "clean_text": ""}
+                for name in ("first.wav", "second.wav")
+            ]
+            if enabled:
+                for item in expected:
+                    item.update(words=[], timestamp=[])
+            self.assertEqual(response.json()["result"], expected)
+            self.model.inference.assert_not_called()
+
+    def test_silence_keeps_batch_order_and_preserves_quiet_audio(self):
+        silence = encode(torch.zeros(1600), 16000)
+        quiet = torch.zeros(1600)
+        quiet[300] = 1 / 32768  # One PCM16 step above digital silence.
+        clip = encode(quiet, 16000)
+        files = [("files", ("same.wav", data)) for data in (silence, clip, silence, clip)]
+        rows = [
+            {"key": "one", "text": "hello", "words": ["hello"], "timestamp": [[0, 50]]},
+            {"key": "two", "text": "你好", "words": ["你", "好"], "timestamp": [[0, 40], [40, 80]]},
+        ]
+        with patch.object(self.model, "inference", return_value=(rows, {})) as infer:
+            response = self.client.post(
+                "/api/v1/asr", files=files,
+                data={"keys": "pause,one,pause,two", "output_timestamp": "true"},
+            )
+        self.assertEqual(response.status_code, 200)
+        sent = infer.call_args.kwargs
+        self.assertEqual(sent["key"], ["one", "two"])
+        self.assertEqual(len(sent["data_in"]), 2)
+        self.assertTrue(torch.equal(sent["data_in"][0], quiet))
+        items = response.json()["result"]
+        self.assertEqual([item["key"] for item in items], ["pause", "one", "pause", "two"])
+        self.assertEqual([item["clean_text"] for item in items], ["", "hello", "", "你好"])
+        self.assertEqual([item["words"] for item in items], [[], ["hello"], [], ["你", "好"]])
+        self.assertEqual([item["timestamp"] for item in items], [[], [[0, 50]], [], [[0, 40], [40, 80]]])
+
+    def test_partial_batch_cannot_assign_results_to_the_wrong_file(self):
+        clip = encode(torch.full((1600,), 0.125), 16000)
+        files = [("files", ("first.wav", clip)), ("files", ("second.wav", clip))]
+        with patch.object(self.model, "inference", return_value=([{"text": "one"}], {})):
+            response = self.client.post("/api/v1/asr", files=files)
+        self.assertEqual(response.status_code, 500)
+        self.assertNotIn("result", response.json())
+
+    def test_empty_model_response_cannot_return_only_the_silent_files(self):
+        speech = encode(torch.full((1600,), 0.125), 16000)
+        silence = encode(torch.zeros(1600), 16000)
+        files = [("files", ("first.wav", speech)), ("files", ("second.wav", silence))]
+        response = self.client.post("/api/v1/asr", files=files)
+        self.assertEqual(response.status_code, 500)
+        self.assertNotIn("result", response.json())
 
     def test_invalid_keys_fail_before_decoding_or_inference(self):
         files = [("files", ("a.wav", b"audio")), ("files", ("b.wav", b"audio"))]
