@@ -116,7 +116,9 @@ async def turn_audio_to_text(
             )
 
     audios = []
-    for file in files:
+    active = []
+    results = [None] * len(files)
+    for index, file in enumerate(files):
         data_or_path_or_list, audio_fs = _decode_upload(await file.read())
 
         # transform to target sample
@@ -124,30 +126,43 @@ async def turn_audio_to_text(
             resampler = torchaudio.transforms.Resample(orig_freq=audio_fs, new_freq=TARGET_FS)
             data_or_path_or_list = resampler(data_or_path_or_list)
 
-        data_or_path_or_list = data_or_path_or_list.mean(0)
-        audios.append(data_or_path_or_list)
+        mono = data_or_path_or_list.mean(0)
+        # An all-zero waveform can produce a word and a spurious alignment.
+        # Do not apply a loudness threshold to quiet recordings.
+        if not mono.any():
+            item = {"key": key[index], "text": "", "raw_text": "", "clean_text": ""}
+            if output_timestamp:
+                item.update(words=[], timestamp=[])
+            results[index] = item
+            continue
+        active.append(index)
+        audios.append(mono)
 
-    if lang == "":
-        lang = "auto"
+    if not audios:
+        return {"result": results}
 
     # Keep alignment request-local, even when the model's defaults include it.
     inference_options = dict(kwargs, output_timestamp=output_timestamp)
     res = m.inference(
         data_in=audios,
-        language=lang,  # "zh", "en", "yue", "ja", "ko", "nospeech"
+        language=lang or "auto",
         use_itn=use_itn,
         ban_emo_unk=False,
-        key=key,
+        key=[key[index] for index in active],
         fs=TARGET_FS,
         **inference_options,
     )
-    if len(res) == 0:
+    rows = res[0] if res and res[0] else []
+    if not rows and len(active) == len(files):
         return {"result": []}
-    for it in res[0]:
-        it["raw_text"] = it["text"]
-        it["clean_text"] = re.sub(regex, "", it["text"], 0, re.MULTILINE)
-        it["text"] = rich_transcription_postprocess(it["text"])
-    return {"result": res[0]}
+    if len(rows) != len(active):
+        raise HTTPException(status_code=500, detail="Unexpected number of transcriptions.")
+    for index, item in zip(active, rows):
+        item["raw_text"] = item["text"]
+        item["clean_text"] = re.sub(regex, "", item["text"], 0, re.MULTILINE)
+        item["text"] = rich_transcription_postprocess(item["text"])
+        results[index] = item
+    return {"result": results}
 
 
 if __name__ == "__main__":
