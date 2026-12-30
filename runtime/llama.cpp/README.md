@@ -44,8 +44,15 @@ install it in a Python environment, run `python -m pip install -U huggingface_hu
 hf download FunAudioLLM/SenseVoiceSmall-GGUF sensevoice-small-f16.gguf --local-dir ./models
 ```
 
-This selects just the F16 model. The `download-funasr-model.sh sensevoice`
-helper also fetches other ASR models and VAD weights.
+This downloads only the F16 model. For long recordings, you can get the
+same model **and** FSMN-VAD in one command instead:
+
+```bash
+bash download-funasr-model.sh sensevoice ./models f16
+```
+
+Use `q8` or `f32` for another precision and adjust `MODEL` accordingly.
+Omitting the third argument or passing `all` downloads every precision plus VAD.
 
 </details>
 
@@ -90,6 +97,13 @@ normalization. The CTC head selects token IDs; the decoder collapses adjacent
 repeats and drops blanks. With the vocabulary embedded in the GGUF, **the C++
 CLI itself** turns those IDs into text. Use `--keep-tags` for the model's
 metadata tags or `--ids` for raw CTC IDs.
+
+To convert the original checkpoint, run
+`python convert-funasr-to-gguf.py sensevoice --wtype f16 --outdir ./models`
+with PyTorch, NumPy, gguf, sentencepiece and huggingface_hub installed.
+This checkout includes the SenseVoice and FSMN-VAD exporters. Use the
+[full FunASR runtime](https://github.com/modelscope/FunASR/tree/main/runtime/llama.cpp)
+for Paraformer and Fun-ASR-Nano.
 
 For custom checkpoints see the [SenseVoice exporter](export_sensevoice_gguf.py)
 (`--wtype f32|f16|q8_0`, `--spm` for an explicit SentencePiece model) and

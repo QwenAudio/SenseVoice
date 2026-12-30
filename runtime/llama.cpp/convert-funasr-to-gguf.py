@@ -6,13 +6,13 @@ GGUF the C++ runtime can load — no manual `export_*.py` invocation, mirroring
 whisper.cpp's `convert` flow.
 
     python convert-funasr-to-gguf.py sensevoice                 # -> sensevoice-small.gguf
-    python convert-funasr-to-gguf.py paraformer  --wtype f16    # -> paraformer-f16.gguf
+    python convert-funasr-to-gguf.py sensevoice --wtype f16     # -> sensevoice-small-f16.gguf
     python convert-funasr-to-gguf.py fsmn-vad                   # -> fsmn-vad.gguf
-    python convert-funasr-to-gguf.py nano-encoder --wtype f16   # -> funasr-encoder-f16.gguf
     python convert-funasr-to-gguf.py sensevoice --src modelscope
 
-Fun-ASR-Nano also needs the Qwen3-0.6B LLM GGUF (a standard llama.cpp conversion of the
-HF checkpoint) — see `--help` notes; this tool covers the audio encoder/adaptor half.
+This checkout includes the SenseVoice and FSMN-VAD exporters. For Paraformer
+or the Fun-ASR-Nano encoder, run this command from the full runtime at
+https://github.com/modelscope/FunASR/tree/main/runtime/llama.cpp
 """
 import argparse, glob, os, subprocess, sys
 
@@ -35,10 +35,11 @@ MODELS = {
 def find_script(name):
     """Locate an export_*.py relative to this file (works in every repo layout)."""
     here = os.path.dirname(os.path.abspath(__file__))
-    hits = glob.glob(os.path.join(here, "**", name), recursive=True)
-    if not hits:
-        sys.exit(f"error: cannot find {name} next to {here}")
-    return hits[0]
+    for path in glob.iglob(os.path.join(glob.escape(here), "**", name), recursive=True):
+        if os.path.isfile(path):
+            return path
+    sys.exit(f"error: cannot find {name} next to {here}. Run the converter from "
+             "https://github.com/modelscope/FunASR/tree/main/runtime/llama.cpp")
 
 def download(key, src):
     hf_repo, ms_id, _, _, _ = MODELS[key]
@@ -70,6 +71,7 @@ def main():
     a = ap.parse_args()
 
     hf_repo, ms_id, script_name, needs_mvn, stem = MODELS[a.model]
+    script = find_script(script_name)
     print(f"[1/3] downloading {a.model} from {a.src} "
           f"({ms_id if a.src=='modelscope' else hf_repo}) ...", flush=True)
     d = download(a.model, a.src)
@@ -82,7 +84,7 @@ def main():
     out = os.path.join(a.outdir, out)
     os.makedirs(a.outdir, exist_ok=True)
 
-    cmd = [sys.executable, find_script(script_name), "--model_pt", pt, "--out", out]
+    cmd = [sys.executable, script, "--model_pt", pt, "--out", out]
     if needs_mvn: cmd += ["--mvn", mvn]
     # export_vad_gguf.py has no --wtype flag (tiny model, always f32)
     if script_name != "export_vad_gguf.py": cmd += ["--wtype", a.wtype]
