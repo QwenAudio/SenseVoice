@@ -1,6 +1,6 @@
 # SenseVoice
 
-「简体中文」|「[English](./README.md)」|「[日本語](./README_ja.md)」
+「简体中文」|「[English](./README.md)」|「[日本語](./README_ja.md)」|「[Türkçe](./README_tr.md)」
 
 SenseVoiceSmall 支持普通话、粤语、英语、日语和韩语转写，还可以识别语种、预测说话时的情绪并标注声音事件。
 
