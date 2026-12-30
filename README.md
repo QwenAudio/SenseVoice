@@ -434,6 +434,20 @@ Look for `result[0].clean_text` in the JSON response. Replace the path after
 `@` to transcribe your own recording, or open [the local API docs](http://127.0.0.1:50000/docs)
 to choose a file in your browser.
 
+To locate words in a recording, request alignment with the multipart field
+`output_timestamp=true`. You can repeat `-F 'files=@...'` to send a batch.
+
+```bash
+curl -fsS -F 'files=@runtime/llama.cpp/tests/sample.wav' -F 'output_timestamp=true' \
+  http://127.0.0.1:50000/api/v1/asr
+```
+
+Pair `result[i].words[j]` with `result[i].timestamp[j]`. Each pair of numbers
+is a start and end in milliseconds from the beginning of that file. An
+English word can span several characters, so use the returned words for
+highlighting. When alignment produces no words, both arrays are empty.
+Omit the field to skip alignment and receive the usual text response.
+
 ## 🐳 Docker Support
 
 ### CPU with Docker Compose

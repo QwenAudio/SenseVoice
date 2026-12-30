@@ -123,6 +123,34 @@ class AudioUploadTest(unittest.TestCase):
         self.assertEqual(item["raw_text"], raw)
         self.assertEqual(item["clean_text"], "你好hello")
 
+    def test_word_timestamps_are_per_upload_and_per_request(self):
+        wav = encode(torch.zeros(1600), 16000)
+        files = [("files", ("a.wav", wav)), ("files", ("b.wav", wav))]
+
+        def transcribe(*, key, output_timestamp=False, **options):
+            results = [{"key": key[0], "text": "<|en|>hello"}, {"key": key[1], "text": ""}]
+            if output_timestamp:
+                results[0].update(words=["hello"], timestamp=[[0, 90]])
+                results[1].update(words=[], timestamp=[])
+            return results, {}
+
+        with patch.object(self.model.inference, "side_effect", transcribe):
+            response = self.client.post(
+                "/api/v1/asr", files=files, data={"keys": "speech,quiet", "output_timestamp": "true"}
+            )
+            self.assertEqual(response.status_code, 200)
+            speech, quiet = response.json()["result"]
+            self.assertEqual((speech["key"], speech["clean_text"]), ("speech", "hello"))
+            self.assertEqual((speech["words"], speech["timestamp"]), (["hello"], [[0, 90]]))
+            self.assertEqual((quiet["key"], quiet["words"], quiet["timestamp"]), ("quiet", [], []))
+
+            for options in ({}, {"output_timestamp": "false"}):
+                plain = self.client.post("/api/v1/asr", files=files, data=options)
+                self.assertEqual(plain.status_code, 200)
+                for item in plain.json()["result"]:
+                    self.assertNotIn("timestamp", item)
+                    self.assertNotIn("words", item)
+
     def test_custom_keys_follow_upload_order(self):
         wav = encode(torch.zeros(1600), 16000)
         files = [("files", ("audio.wav", wav)), ("files", ("audio.wav", wav))]

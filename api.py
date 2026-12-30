@@ -101,6 +101,9 @@ async def turn_audio_to_text(
     keys: Annotated[str, Form(description="one name per audio file, separated by commas")] = None,
     lang: Annotated[Language, Form(description="language of audio content")] = "auto",
     use_itn: Annotated[bool, Form(description="apply inverse text normalization")] = False,
+    output_timestamp: Annotated[
+        bool, Form(description="return words and matching [start_ms, end_ms] pairs for each file")
+    ] = False,
 ):
     if not keys:
         key = [f.filename for f in files]
@@ -127,6 +130,8 @@ async def turn_audio_to_text(
     if lang == "":
         lang = "auto"
 
+    # Keep alignment request-local, even when the model's defaults include it.
+    inference_options = dict(kwargs, output_timestamp=output_timestamp)
     res = m.inference(
         data_in=audios,
         language=lang,  # "zh", "en", "yue", "ja", "ko", "nospeech"
@@ -134,7 +139,7 @@ async def turn_audio_to_text(
         ban_emo_unk=False,
         key=key,
         fs=TARGET_FS,
-        **kwargs,
+        **inference_options,
     )
     if len(res) == 0:
         return {"result": []}
