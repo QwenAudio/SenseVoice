@@ -1,3 +1,4 @@
+import hashlib
 import importlib.util
 import json
 import sys
@@ -144,6 +145,73 @@ def test_invalid_model_output_identifies_the_record(tmp_path, monkeypatch, bad_o
 
     with pytest.raises(ValueError, match="record 2"):
         evaluator.evaluate(path, "test", "cpu")
+
+
+def test_run_info_identifies_the_inputs_used_for_scoring(tmp_path, monkeypatch, capsys):
+    evaluator = load_evaluator()
+    manifest = tmp_path / "private.jsonl"
+    raw = '\r\n{"audio":"秘密.wav","label":"fear","text":"a\u2028b"}\r\n'.encode()
+    manifest.write_bytes(raw)
+    checkpoint = tmp_path / "local" / "model.pt"
+    checkpoint.parent.mkdir()
+    checkpoint.write_bytes(b"weights")
+    model = Mock()
+    model.return_value.kwargs = {"init_param": str(checkpoint), "device": "cpu"}
+
+    def predict(**kwargs):
+        # A later read of the manifest could describe a different experiment.
+        manifest.write_text("changed", encoding="utf-8")
+        return [{"text": "<|FEARFUL|>"}]
+
+    model.return_value.generate.side_effect = predict
+    monkeypatch.setitem(sys.modules, "funasr", SimpleNamespace(AutoModel=model, __version__="1.4.30"))
+    output = tmp_path / "result.json"
+    monkeypatch.setattr(sys, "argv", [
+        "evaluate.py", str(manifest), "--device", "cuda:0", "--output", str(output),
+        "--run-info", "--model-revision", "v1", "--dataset-version", "split-2",
+    ])
+    evaluator.main()
+
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert json.loads(capsys.readouterr().out) == report
+    assert "秘密" not in str(report) and str(tmp_path) not in str(report)
+    info = report.pop("run_info")
+    assert report == evaluator.compute_metrics(["fear"], ["fearful"])
+    assert info["manifest_sha256"] == hashlib.sha256(raw).hexdigest()
+    assert info["checkpoint_sha256"] == hashlib.sha256(b"weights").hexdigest()
+    assert info["dataset_version"] == "split-2"
+    assert info["model"] == "iic/SenseVoiceSmall"
+    assert info["requested_revision"] == "v1"
+    assert info["requested_device"] == "cuda:0"
+    assert info["device"] == "cpu"
+    assert info["versions"]["funasr"] == "1.4.30"
+    model.assert_called_once_with(
+        model="iic/SenseVoiceSmall", device="cuda:0", disable_update=True, model_revision="v1"
+    )
+    model.return_value.generate.assert_called_once_with(input="秘密.wav", **info["inference"])
+
+
+def test_local_model_run_info_and_default_report(tmp_path, monkeypatch):
+    evaluator = load_evaluator()
+    manifest = tmp_path / "list.jsonl"
+    manifest.write_text('{"audio":"voice.wav","label":"happy"}', encoding="utf-8")
+    model = Mock()
+    model.return_value.kwargs = {}
+    model.return_value.generate.return_value = [{"text": "<|HAPPY|>"}]
+    monkeypatch.setitem(sys.modules, "funasr", SimpleNamespace(AutoModel=model))
+    args = (manifest, str(tmp_path), "cpu")
+    with monkeypatch.context() as guard:
+        guard.setattr(evaluator, "_checkpoint_sha256", Mock(side_effect=AssertionError))
+        plain = evaluator.evaluate(*args)
+    assert plain == evaluator.compute_metrics(["happy"], ["happy"])
+    model.assert_called_once_with(model=str(tmp_path), device="cpu", disable_update=True)
+    report = evaluator.evaluate(*args, run_info=True)
+    info = report.pop("run_info")
+    assert report == plain
+    assert info["checkpoint_sha256"] is None
+    assert info["model"] == "local"
+    assert info["requested_revision"] is None
+    assert str(tmp_path) not in str(info)
 
 
 def test_readmes_link_the_ser_reproduction_contract():

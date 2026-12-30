@@ -2,9 +2,11 @@
 """Evaluate zero-shot SenseVoice emotion predictions from a JSONL manifest."""
 
 import argparse
+import hashlib
 import json
 import re
 from collections import Counter, defaultdict
+from importlib import metadata
 from pathlib import Path
 
 
@@ -85,10 +87,13 @@ def _unique_fields(pairs):
     return fields
 
 
-def read_manifest(path):
+def read_manifest(path, *, digest=None):
     records = []
-    with Path(path).open(encoding="utf-8") as stream:
+    # Preserve original line endings so the digest covers the exact bytes parsed.
+    with Path(path).open(encoding="utf-8", newline="") as stream:
         for line_number, line in enumerate(stream, 1):
+            if digest is not None:
+                digest.update(line.encode("utf-8"))
             if not line.strip():
                 continue
             try:
@@ -108,14 +113,55 @@ def read_manifest(path):
     return records
 
 
-def evaluate(manifest, model_name, device):
-    records = read_manifest(manifest)
-    from funasr import AutoModel
+def _checkpoint_sha256(checkpoint):
+    if not checkpoint or not Path(checkpoint).is_file():
+        return None
+    digest = hashlib.sha256()
+    with Path(checkpoint).open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
 
-    model = AutoModel(model=model_name, device=device, disable_update=True)
+
+def _versions(funasr):
+    versions = {"funasr": getattr(funasr, "__version__", None)}
+    for package in ("modelscope", "torch"):
+        try:
+            versions[package] = metadata.version(package)
+        except metadata.PackageNotFoundError:
+            versions[package] = None
+    return versions
+
+
+def evaluate(
+    manifest, model_name, device, *, run_info=False, model_revision=None, dataset_version=None
+):
+    digest = hashlib.sha256() if run_info or model_revision or dataset_version else None
+    records = read_manifest(manifest, digest=digest)
+    import funasr
+
+    options = {}
+    if model_revision:
+        options["model_revision"] = model_revision
+    model = funasr.AutoModel(model=model_name, device=device, disable_update=True, **options)
+    inference = {"language": "auto", "use_itn": True}
+    if digest is not None:
+        settings = getattr(model, "kwargs", {})
+        info = {
+            "manifest_sha256": digest.hexdigest(),
+            "dataset_version": dataset_version,
+            "model": "local" if Path(model_name).exists() else model_name,
+            "requested_revision": model_revision,
+            "checkpoint_sha256": _checkpoint_sha256(settings.get("init_param")),
+            "requested_device": device,
+            "device": settings.get("device"),
+            "inference": inference,
+            "versions": _versions(funasr),
+        }
+
     references, predictions = [], []
     for index, record in enumerate(records, 1):
-        result = model.generate(input=record["audio"], language="auto", use_itn=True)
+        result = model.generate(input=record["audio"], **inference)
         try:
             raw_text = result[0]["text"]
             predictions.append(extract_emotion(raw_text))
@@ -124,7 +170,10 @@ def evaluate(manifest, model_name, device):
                 f"Invalid SenseVoice output for record {index}: expected text with an emotion tag"
             ) from error
         references.append(record["label"])
-    return compute_metrics(references, predictions)
+    metrics = compute_metrics(references, predictions)
+    if digest is not None:
+        metrics["run_info"] = info
+    return metrics
 
 
 def main():
@@ -133,12 +182,22 @@ def main():
     parser.add_argument("--model", default="iic/SenseVoiceSmall")
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--run-info", action="store_true", help="Include input hashes and inference settings")
+    parser.add_argument("--model-revision", help="Request this FunASR model revision and include run info")
+    parser.add_argument("--dataset-version", help="Record a dataset version or split and include run info")
     args = parser.parse_args()
 
     if args.output and args.output.exists() and args.output.samefile(args.manifest):
         parser.error("--output must differ from the input manifest")
 
-    result = evaluate(args.manifest, args.model, args.device)
+    result = evaluate(
+        args.manifest,
+        args.model,
+        args.device,
+        run_info=args.run_info,
+        model_revision=args.model_revision,
+        dataset_version=args.dataset_version,
+    )
     rendered = json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True)
     if args.output:
         args.output.write_text(rendered + "\n", encoding="utf-8")
