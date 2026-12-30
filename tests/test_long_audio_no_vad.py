@@ -251,6 +251,47 @@ class LongAudioNoVadTest(unittest.TestCase):
                         self.assertEqual(text.read_bytes(), b"old text")
                         self.assertEqual(chunks.read_bytes(), b"old chunks")
 
+    def test_cli_range_keeps_absolute_window_times_and_only_scores_selected_pcm(self):
+        backend = Mock()
+        generate = backend.AutoModel.return_value.generate
+        generate.return_value = [{"text": "speech"}]
+        backend.rich_transcription_postprocess = str
+        modules = {"funasr": backend, "funasr.utils.postprocess_utils": backend}
+        with tempfile.TemporaryDirectory() as tmp, patch.dict("sys.modules", modules):
+            path = Path(tmp) / "recording.wav"
+            samples = np.arange(24000, dtype="<i2")
+            with wave.open(str(path), "wb") as audio:
+                audio.setparams((1, 2, 16000, 0, "NONE", ""))
+                audio.writeframes(samples.tobytes())
+            transcript = Path(tmp) / "excerpt.txt"
+            args = ["long_audio_no_vad.py", str(path), "--output", str(transcript),
+                    "--start-ms", "213", "--end-ms", "1264",
+                    "--window-seconds", "0.5", "--overlap-seconds", "0.1"]
+            with patch("sys.argv", args):
+                main()
+            records = transcript.with_suffix(".chunks.jsonl")
+            windows = [json.loads(line) for line in records.read_text().splitlines()]
+            expected = [(213, 713), (613, 1113), (1013, 1264)]
+            self.assertEqual([(w["start_ms"], w["end_ms"]) for w in windows], expected)
+            self.assertEqual(generate.call_count, len(expected))
+            for call, (start, end) in zip(generate.call_args_list, expected):
+                np.testing.assert_array_equal(call.kwargs["input"], samples[start * 16:end * 16] / 32768)
+
+            previous = transcript.read_bytes(), records.read_bytes()
+            with patch("sys.argv", args[:4] + ["--start-ms", "1500"]):
+                with self.assertRaisesRegex(SystemExit, "no audio"):
+                    main()
+            self.assertEqual(previous, (transcript.read_bytes(), records.read_bytes()))
+            self.assertEqual(generate.call_count, len(expected))
+
+    def test_invalid_ranges_fail_before_model_loading(self):
+        for start, end in [(-1, 10), (20, 20), (30, 10)]:
+            args = ["long_audio_no_vad.py", "audio.wav", "--start-ms", str(start), "--end-ms", str(end)]
+            with self.subTest(start=start), patch("sys.argv", args), redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as error:
+                    main()
+                self.assertEqual(error.exception.code, 2)
+
     def test_same_output_path_keeps_existing_content(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "report.txt"

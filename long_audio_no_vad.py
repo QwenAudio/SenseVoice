@@ -24,7 +24,7 @@ def create_sensevoice_model(auto_model_class, *, model_name, device):
 
 
 @contextmanager
-def ffmpeg_pcm_stream(input_path):
+def ffmpeg_pcm_stream(input_path, *, start_ms=0, end_ms=None):
     """Yield ffmpeg stdout as mono 16 kHz little-endian int16 PCM."""
     command = [
         "ffmpeg",
@@ -34,6 +34,18 @@ def ffmpeg_pcm_stream(input_path):
         "error",
         "-i",
         str(input_path),
+    ]
+    if start_ms or end_ms is not None:
+        # Trim on the same sample grid used by the windower. Decoding from
+        # the beginning also works when the container has no seek index.
+        trim = f"atrim=start_sample={start_ms * 16}"
+        if end_ms is not None:
+            trim += f":end_sample={end_ms * 16}"
+        command += [
+            "-af",
+            f"aformat=sample_fmts=s16:sample_rates=16000:channel_layouts=mono,{trim}",
+        ]
+    command += [
         "-f",
         "s16le",
         "-ac",
@@ -221,11 +233,17 @@ def _parse_args():
     parser.add_argument("--model", default="iic/SenseVoiceSmall")
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--language", default="auto")
+    parser.add_argument("--start-ms", type=int, default=0, help="First millisecond to transcribe")
+    parser.add_argument("--end-ms", type=int, help="Exclusive end in milliseconds (default: EOF)")
     parser.add_argument("--window-seconds", type=float, default=30)
     parser.add_argument("--overlap-seconds", type=float, default=2)
     parser.add_argument("--no-dedupe", action="store_true")
     parser.add_argument("--no-itn", action="store_true")
     args = parser.parse_args()
+    if args.start_ms < 0:
+        parser.error("--start-ms must be non-negative")
+    if args.end_ms is not None and args.end_ms <= args.start_ms:
+        parser.error("--end-ms must be greater than --start-ms")
     try:
         if args.chunks_output is None:
             args.chunks_output = args.output.with_suffix(".chunks.jsonl")
@@ -247,7 +265,7 @@ def main():
     )
     chunks = []
     try:
-        with ffmpeg_pcm_stream(args.input) as pcm_stream:
+        with ffmpeg_pcm_stream(args.input, start_ms=args.start_ms, end_ms=args.end_ms) as pcm_stream:
             for index, (start_sample, pcm_i16) in enumerate(
                 iter_overlapping_windows(
                     pcm_stream,
@@ -255,6 +273,7 @@ def main():
                     overlap_seconds=args.overlap_seconds,
                 )
             ):
+                start_sample += args.start_ms * 16
                 pcm = pcm_i16.astype(np.float32) / 32768.0
                 result = model.generate(
                     input=pcm,
