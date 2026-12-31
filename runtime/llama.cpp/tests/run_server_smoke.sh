@@ -205,6 +205,30 @@ else
   echo "  FAIL  server ws-queued-turns"; fail=$((fail+1))
 fi
 
+# One message can hold several utterances. Repeat the same phrase around a pause
+# long enough to end a turn, so every segment must produce the same text.
+if PYTHONPATH="$DIR" python3 - "$HOST" "$PORT" "$SAMPLE" <<'PYTHON'
+import sys, wave
+from stream_client import COMPLETED, WSClient, wait_for
+
+with wave.open(sys.argv[3], "rb") as audio:
+    audio.setpos(int(0.7 * 16000))
+    phrase = audio.readframes(int(2.4 * 16000))
+ws = WSClient(sys.argv[1], int(sys.argv[2]), "/v1/realtime?intent=transcription")
+try:
+    wait_for(ws, "session.created", 2)
+    ws.send_binary((phrase + b"\0\0" * int(2.4 * 16000)) * 2)
+    first, second = (wait_for(ws, COMPLETED, 30)["transcript"] for _ in range(2))
+    assert first and first == second, (first, second)
+finally:
+    ws.close()
+PYTHON
+then
+  echo "  PASS  server ws-multi-utterance-message"; pass=$((pass+1))
+else
+  echo "  FAIL  server ws-multi-utterance-message"; fail=$((fail+1))
+fi
+
 GOT=$(python3 "$DIR/stream_client.py" "$HOST" "$PORT" "$SAMPLE" 200)
 check "server ws-stream" "$(norm "$EXP")" "$(norm "$GOT")"
 

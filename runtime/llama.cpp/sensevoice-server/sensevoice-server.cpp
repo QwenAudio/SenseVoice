@@ -912,9 +912,11 @@ private:
                 send(ws, ev("input_audio_buffer.speech_stopped",""));
             } else if(e.type==VAD_SEGMENT){
                 finalize_segment(ws, e.start_ms, e.end_ms);
-                trim_after_segment();
             }
         }
+        // One step can close several segments. Their offsets all refer to the
+        // untrimmed buffer, so drop audio only after the last one is decoded.
+        trim_after_segment();
         if(allow_partial) maybe_partial(ws);
     }
 
