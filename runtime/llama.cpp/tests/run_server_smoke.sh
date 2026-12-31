@@ -176,6 +176,36 @@ else
   echo "  FAIL  server ws-session-audio-limit"; fail=$((fail+1))
 fi
 
+# A manually committed turn must not leak into server VAD when the client
+# switches modes in the same session.
+if PYTHONPATH="$DIR" python3 - "$HOST" "$PORT" "$SAMPLE" <<'PYTHON'
+import json, sys, time, wave
+from stream_client import COMPLETED, WSClient, wait_for
+
+with wave.open(sys.argv[3], "rb") as audio:
+    audio.setpos(int(0.7 * 16000))
+    phrase = audio.readframes(int(2.4 * 16000)) + b"\0\0" * int(2.4 * 16000)
+ws = WSClient(sys.argv[1], int(sys.argv[2]), "/v1/realtime?intent=transcription")
+try:
+    wait_for(ws, "session.created", 2)
+    time.sleep(0.5)  # the idle session loads the VAD
+    transcripts = []
+    # The second turn starts later, so offsets from the first one cannot fit it.
+    for mode, lead in (("none", b""), ("server_vad", b"\0\0" * 16000)):
+        ws.send_text(json.dumps({"type": "session.update", "session": {"turn_detection": {"type": mode}}}))
+        ws.send_binary(lead + phrase)
+        ws.send_text('{"type":"input_audio_buffer.commit"}')
+        transcripts.append(wait_for(ws, COMPLETED, 30)["transcript"].strip("。"))
+    assert transcripts[0] and transcripts[0] == transcripts[1], transcripts
+finally:
+    ws.close()
+PYTHON
+then
+  echo "  PASS  server ws-manual-then-vad"; pass=$((pass+1))
+else
+  echo "  FAIL  server ws-manual-then-vad"; fail=$((fail+1))
+fi
+
 # Queue two complete turns before consuming any results. Their combined
 # duration exceeds the per-turn limit, but each recording fits on its own.
 if PYTHONPATH="$DIR" python3 - "$HOST" "$PORT" "$SAMPLE" "$GOLDEN" <<'PYTHON'

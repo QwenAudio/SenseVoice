@@ -983,6 +983,8 @@ private:
             if((int)samples_.size()>=WINLEN){
                 finalize_segment(ws, 0, (int)(samples_.size()/16));
                 samples_.clear(); last_partial_.clear(); last_partial_sample_=0;
+                // The VAD also buffers manual-mode audio. Drop this turn from it too.
+                if(vad_) vad_->clear();
             }
             return;
         }
