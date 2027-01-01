@@ -24,3 +24,4 @@ venv
 **/__pycache__
 .pytest_cache
 .mypy_cache
+examples/node/node_modules/
