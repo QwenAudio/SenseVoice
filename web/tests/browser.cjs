@@ -38,7 +38,25 @@ async function check(browser) {
     return fs.readFile(await file.path(), 'utf8');
   }
 
+  // A failed request and a broken WAV must both allow a fresh request.
+  let attempts = 0;
+  await page.route('**/assets/sample.wav', route => route.fulfill(++attempts === 1
+    ? { status: 503 }
+    : { contentType: 'audio/wav', body: 'not a WAV' }), { times: 2 });
   await page.goto(base);
+  await page.waitForSelector('#status.error');
+  assert.match(await page.textContent('#status'), /download the sample/i);
+  assert.ok(await page.isDisabled('#run'));
+  assert.ok(await page.isVisible('#sample'));
+  await page.click('#locale');
+  assert.equal(await page.textContent('#sample'), '重试示例');
+  await page.click('#sample');
+  await page.waitForSelector('#status.error');
+  assert.match(await page.textContent('#status'), /解码/);
+  await page.click('#locale');
+  await page.click('#sample');
+  await page.waitForSelector('#run:enabled');
+  assert.ok(await page.isHidden('#sample'));
   await run();
   assert.equal((await save('txt')).trim(), expected);
   assert.match(await save('srt'), /00:00:0\d,\d{3} --> .*\n我/);
