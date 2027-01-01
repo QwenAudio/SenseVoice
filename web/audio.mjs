@@ -28,13 +28,24 @@ export function audible(pcm) {
   return false;
 }
 
-export function* chunks(pcm) {
+export function windowSamples(seconds) {
+  if (!Number.isInteger(seconds) || seconds < 8 || seconds > 25) {
+    throw new RangeError('Window length must be an integer from 8 to 25 seconds');
+  }
+  return seconds * RATE;
+}
+
+export function* chunks(pcm, maxSeconds = 25) {
+  const limit = windowSamples(maxSeconds);
+  // The browser default searches 16–22 s into a 25 s window.
+  const first = limit * 16 / 25;
+  const last = limit * 22 / 25;
   let start = 0;
-  while (pcm.length - start > 25 * RATE) {
-    let end = start + 21 * RATE;
+  while (pcm.length - start > limit) {
+    let end = start + last;
     let lowest = Infinity;
-    // Pick the quietest 240 ms near the end, keeping at least 3 s for the tail.
-    for (let t = start + 22 * RATE; t >= start + 16 * RATE; t -= 640) {
+    // Pick the quietest 240 ms near the end, reserving at least 12% for the tail.
+    for (let t = start + last; t >= start + first; t -= 640) {
       const level = power(pcm, t - 1920, t + 1920);
       if (level < lowest) {
         lowest = level;

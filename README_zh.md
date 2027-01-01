@@ -20,6 +20,7 @@ SenseVoiceSmall 支持普通话、粤语、英语、日语和韩语转写，还�
 - **[在 Windows 10/11 x64 上离线生成 SRT 字幕](https://www.funasr.com/deploy/llama-cpp.html#windows-subtitles)**。核对 ZIP 校验值，完整解压后打开 `FunASR.exe`，拖入 WAV、MP3 或 FLAC 即可。内含 SenseVoiceSmall，用 CPU 就能运行，无需安装 Python。
 - **用 CPU 转写一段六秒录音。** 在 Linux 或搭载 Apple 芯片的 Mac 上，[下载命令行程序](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6)，再[按示例转写](https://www.funasr.com/llama-cpp.html#sensevoice-cpu)。Q8 模型、语音活动检测模型和录音共约 256 MB。加上 `--srt` 可生成字幕。如需麦克风实时字幕，请[从源码构建服务](./runtime/llama.cpp/sensevoice-server/README.md#try-live-captions-on-cpu)。
 - [用 Python 在 CPU 上转写一段 WAV](#python-cpu)。任意目录都能运行，无需克隆仓库。
+- [用 Node.js 在 CPU 上转写长会议](examples/node/README.md#中文)。按停顿附近的低音量位置分段，逐行输出时间和文字。
 - [用 Handy 在电脑上听写](https://github.com/modelscope/FunASR/blob/main/docs/community_projects_zh.md#handy) · 选择 **SenseVoice Small**（约 241 MiB），支持普通话、粤语、英语、日语和韩语。
 
 [在 Colab 用 CPU 训练 LoRA](https://colab.research.google.com/github/QwenAudio/SenseVoice/blob/main/examples/ms_swift/quickstart.ipynb)，也可以[本地运行](examples/ms_swift/README_zh.md)。用四段公开录音完成训练、验证和重新加载。

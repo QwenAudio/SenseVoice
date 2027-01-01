@@ -21,6 +21,7 @@ SenseVoiceSmall transcribes Mandarin, Cantonese, English, Japanese and Korean. I
 - **[Create SRT subtitles offline on Windows 10/11 x64](https://www.funasr.com/en/deploy/llama-cpp.html#windows-subtitles)** · Verify the ZIP, extract it and open `FunASR.exe`. Drop in a WAV, MP3 or FLAC. The app includes SenseVoiceSmall and runs on CPU without Python.
 - **Try six seconds of speech on your CPU.** On Linux or Apple silicon, [download the CLI](https://github.com/modelscope/FunASR/releases/tag/runtime-llamacpp-v0.2.6) and [transcribe the sample](https://www.funasr.com/en/llama-cpp.html#sensevoice-cpu). The Q8 model, voice activity detector and WAV total about 256 MB. Add `--srt` for subtitles. For a microphone, [build the live caption server](./runtime/llama.cpp/sensevoice-server/README.md#try-live-captions-on-cpu).
 - [Transcribe a WAV on CPU with Python](#python-cpu) from any folder. No repository clone required.
+- [Transcribe long meetings with Node.js](examples/node/README.md) on CPU. Review each interval as JSON Lines.
 - [Dictate into a desktop app with Handy](https://github.com/modelscope/FunASR/blob/main/docs/community_projects.md#handy) · Select **SenseVoice Small** (about 241 MiB) for Mandarin, Cantonese, English, Japanese or Korean.
 
 [Train a small LoRA on CPU in Colab](https://colab.research.google.com/github/QwenAudio/SenseVoice/blob/main/examples/ms_swift/quickstart.ipynb) or [run locally](examples/ms_swift/README.md). Four public clips take you from training to reloading the adapter.
