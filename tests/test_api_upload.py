@@ -150,6 +150,41 @@ class AudioUploadTest(unittest.TestCase):
                     self.assertNotIn("timestamp", item)
                     self.assertNotIn("words", item)
 
+    def test_timestamp_limit_uses_each_original_upload_duration(self):
+        """Keep the full alignment and clip only a final frame past the audio."""
+        for samples, rate, end_ms in (
+            (16, 16000, 1), (160, 8000, 20), (480, 16000, 30), (496, 16000, 30),
+            (1322, 44100, 29),  # Resampling rounds this up to 480 samples at 16 kHz.
+        ):
+            with self.subTest(samples=samples, rate=rate):
+                wav = encode(torch.full((samples,), 0.125), rate)
+                rows = [{"key": "short", "text": "hi", "words": ["hi"], "timestamp": [[0, 30]]}]
+                self.model.inference.return_value = rows, {}
+                response = self.client.post(
+                    "/api/v1/asr", files={"files": ("short", wav)}, data={"output_timestamp": "true"}
+                )
+                self.assertEqual(response.status_code, 200)
+                item = response.json()["result"][0]
+                self.assertEqual((item["words"], item["timestamp"]), (["hi"], [[0, end_ms]]))
+
+    def test_no_partial_or_zero_length_word_at_clip_end(self):
+        """Do not invent a time for a word starting at or past the last millisecond."""
+        files = []
+        rows = []
+        for samples in (1, 320, 480, 496, 1600):
+            wav = encode(torch.full((samples,), 0.125), 16000)
+            files.append(("files", (str(samples), wav)))
+            rows.append({"key": str(samples), "text": "你好", "words": ["你", "好"],
+                         "timestamp": [[0, 30], [30, 90]]})
+        self.model.inference.return_value = rows, {}
+        response = self.client.post("/api/v1/asr", files=files, data={"output_timestamp": "true"})
+        self.assertEqual(response.status_code, 200)
+        items = response.json()["result"]
+        self.assertEqual([item["clean_text"] for item in items], ["你好"] * 5)
+        self.assertEqual([item["words"] for item in items], [[], [], [], ["你", "好"], ["你", "好"]])
+        expected = [[], [], [], [[0, 30], [30, 31]], [[0, 30], [30, 90]]]
+        self.assertEqual([item["timestamp"] for item in items], expected)
+
     def test_custom_keys_follow_upload_order(self):
         wav = encode(torch.full((1600,), 0.125), 16000)
         files = [("files", ("audio.wav", wav)), ("files", ("audio.wav", wav))]

@@ -121,6 +121,8 @@ async def turn_audio_to_text(
     for index, file in enumerate(files):
         data_or_path_or_list, audio_fs = _decode_upload(await file.read())
 
+        duration_ms = data_or_path_or_list.shape[-1] * 1000 // audio_fs
+
         # transform to target sample
         if audio_fs != TARGET_FS:
             resampler = torchaudio.transforms.Resample(orig_freq=audio_fs, new_freq=TARGET_FS)
@@ -135,7 +137,7 @@ async def turn_audio_to_text(
                 item.update(words=[], timestamp=[])
             results[index] = item
             continue
-        active.append(index)
+        active.append((index, duration_ms))
         audios.append(mono)
 
     if not audios:
@@ -148,7 +150,7 @@ async def turn_audio_to_text(
         language=lang or "auto",
         use_itn=use_itn,
         ban_emo_unk=False,
-        key=[key[index] for index in active],
+        key=[key[index] for index, _ in active],
         fs=TARGET_FS,
         **inference_options,
     )
@@ -157,7 +159,15 @@ async def turn_audio_to_text(
         return {"result": []}
     if len(rows) != len(active):
         raise HTTPException(status_code=500, detail="Unexpected number of transcriptions.")
-    for index, item in zip(active, rows):
+    for (index, duration_ms), item in zip(active, rows):
+        # The final CTC frame may extend past the end of a short recording.
+        if output_timestamp and item.get("timestamp"):
+            start, end = item["timestamp"][-1]
+            if start >= duration_ms:
+                # No room for the last word. Keep the text without a partial alignment.
+                item.update(words=[], timestamp=[])
+            elif end > duration_ms:
+                item["timestamp"][-1] = [start, duration_ms]
         item["raw_text"] = item["text"]
         item["clean_text"] = re.sub(regex, "", item["text"], 0, re.MULTILINE)
         item["text"] = rich_transcription_postprocess(item["text"])
