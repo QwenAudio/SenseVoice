@@ -6,6 +6,7 @@ SenseVoiceSmall は中国語（普通話・広東語）、英語、日本語、�
 
 **公開サンプルで試す**
 
+- [何という地名が聞こえますか？](https://www.funasr.com/en/blog/speech-30-days/day-01.html) 6 秒間の中国語の音声を聞いてから、[Colab の CPU で同じ音声を文字起こし](https://colab.research.google.com/github/QwenAudio/SenseVoice/blob/main/examples/first_transcript.ipynb)して、地名を確認し、TXT を保存できます（教材は英語・中国語）。
 - [1 本の録音で 2 人の発話を区別する](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=speakers) · **Label speakers on CPU** を押して、*I did go* と読む 2 つの箇所に同じ番号が付くか確認します。字幕を修正して SRT を保存できます。アップロードした音声はサーバーで処理されます。
 - **[同じ言葉、違う声の調子](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=emotion)** · 同じ英文を読んだ 2 つの音声を聞いてみましょう。どちらが楽しそうに聞こえますか？ **Compare both on CPU** を押すと、書き起こしとモデルが予測した感情ラベルを並べて確認できます。インストールも録音のアップロードも不要です。
 - [9 秒の動画で保存済みの字幕を編集](https://www.funasr.com/tools/sensevoice/?demo=video) · [左右のチャンネル別に字幕を編集](https://www.funasr.com/tools/sensevoice/?demo=stereo) · どちらも保存済みの字幕を使うため、モデルのダウンロードは不要です。4 秒で一時停止し、**Edit text** を選びます。2 つ目の字幕の「个」と「篇」の間にカーソルを置き、**Split here** を押します。**Apply edits** で確定すると SRT または WebVTT を保存できます。
@@ -169,6 +170,8 @@ print(rich_transcription_postprocess(result[0]["text"]))
 ```
 
 初回実行時に FunASR が ModelScope から SenseVoiceSmall をダウンロードします。約 2 秒の英語のサンプルでは `He tried to think how it could be.` と表示されます。自分の短い WAV ファイルを使う場合は、`audio` にそのパスを指定してください。長い録音には [FSMN-VAD による分割例](#用法教程)を参照してください。
+
+[第 1 回の演習](./examples/first_transcript.ipynb)を手元で試すには、教材の WAV を作業ディレクトリに `day-01.wav` という名前で保存し、上の例で `audio = "day-01.wav"` に変更します。結果に「滨海新区」が含まれるか確認してください。
 
 <a name="环境安装"></a>
 # 環境インストール 🐍
