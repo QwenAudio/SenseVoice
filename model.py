@@ -956,7 +956,10 @@ class SenseVoiceSmall(nn.Module):
                     ids = ids or [124]
                     token_ids.extend(ids)
                     token_owners.extend([owner] * len(ids))
-                if not token_ids:
+                # Re-tokenization may need more frames than the greedy path used.
+                # Adjacent equal labels also need a separating blank.
+                min_frames = len(token_ids) + sum(a == b for a, b in zip(token_ids, token_ids[1:]))
+                if not token_ids or length - 4 < min_frames:
                     results.append({"key": key[i], "text": text, "timestamp": [], "words": []})
                     continue
 

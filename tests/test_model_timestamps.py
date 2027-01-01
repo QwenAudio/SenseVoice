@@ -223,6 +223,40 @@ class TimestampContractTest(unittest.TestCase):
         self.assertEqual(results[0]["timestamp"], [[0, 30], [90, 150]])
         self.assertEqual(results[0]["words"], ["你", "好"])
 
+    def test_unalignable_row_keeps_text_and_other_rows(self):
+        """Re-tokenizing a short transcript can require more frames than decoding it."""
+        methods = load_model_methods()
+        logits = torch.full((2, 8, 10), -10.0)
+        for row, pieces in enumerate(([5, 6, 0, 0], [7, 8, 9, 0])):
+            for frame, token in enumerate([1, 2, 3, 4] + pieces):
+                logits[row, frame, token] = 10
+        model = SimpleNamespace(
+            lid_dict={"en": 0}, textnorm_dict={"woitn": 0},
+            embed=lambda ids: torch.zeros(*ids.shape, 8),
+            encoder=lambda speech, lengths: (torch.zeros(2, 8, 8), torch.tensor([6, 8])),
+            ctc=SimpleNamespace(log_softmax=lambda x: logits),
+            blank_id=0, ignore_id=-1,
+        )
+        model.post = lambda spans: methods["post"](model, spans)
+        # "sha" + "med" can be re-encoded as "s" + "ham" + "ed".
+        for pieces, ids in [(["s", "ham", "ed"], [7, 8, 9]), (["ar", "ar"], [7, 7])]:
+            with self.subTest(pieces=pieces):
+                text = "".join(pieces)
+                tokenizer = SimpleNamespace(
+                    decode=lambda values: text,
+                    text2tokens=lambda value: ["en", "neutral", "speech", "woitn"] + pieces,
+                    tokens2ids=lambda values: [[i] for i in ids],
+                )
+                rows, _ = methods["inference"](
+                    model, torch.zeros(2, 4, 8), torch.tensor([2, 4]), key=["short", "normal"],
+                    tokenizer=tokenizer, data_type="fbank", device="cpu", language="en",
+                    output_timestamp=True,
+                )
+                self.assertEqual(rows[0], {"key": "short", "text": text, "words": [], "timestamp": []})
+                self.assertEqual(rows[1]["key"], "normal")
+                self.assertEqual(rows[1]["words"], [text])
+                self.assertEqual(len(rows[1]["timestamp"]), 1)
+
     def test_word_boundaries_empty_input_and_nonmutation(self):
         methods = load_model_methods()
         self.assertIn("post", methods, "The timestamp normalization must be part of the model")
