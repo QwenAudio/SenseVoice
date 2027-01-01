@@ -22,6 +22,7 @@ const t = (english, chinese) => isZh ? chinese : english;
 const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 let source = null;
 let sample;
+let reloadSample = false;
 let saved = false;
 let stereoDemo = false;
 let buffer = null;
@@ -167,6 +168,10 @@ function update(next = status, value = 0) {
   const messages = {
     preview: t('Cannot open the preview. Try the audio sample or choose your own clip.', '无法打开样例。请试用录音示例或选择自己的文件。'),
     read: t('Reading audio…', '正在读取录音…'),
+    sampleLoad: offline
+      ? t('Could not read the sample. Extract the full ZIP or choose a file.', '无法读取示例，请完整解压 ZIP 或选择本机文件。')
+      : t('Could not download the sample. Check your connection and retry, or choose a file.', '示例下载失败，请检查网络后重试，或选择本机文件。'),
+    sampleDecode: t('Could not decode the sample. Retry or choose a WAV or MP3 file.', '无法解码录音示例，请重试或选择 WAV、MP3 文件。'),
     invalid: t('Cannot decode this recording. Try a WAV or MP3 file.', '无法解码，请试用 WAV 或 MP3 文件。'),
     video: t('Cannot read the audio track. Try a video with sound in another browser, or choose a WAV or MP3.', '无法读取音轨，请确认视频有声音，换浏览器重试，或选择 WAV、MP3 文件。'),
     limit: t('Choose a clip between 0.25 seconds and 5 minutes, up to 32 MB.', '请选择 0.25 秒至 5 分钟、最大 32 MB 的文件。'),
@@ -193,14 +198,18 @@ function update(next = status, value = 0) {
   }
   const measured = status === 'download' || status === 'load' || (status === 'run' && percent > 0);
   $('status').textContent = (messages[status] || '') + (measured ? ' ' + percent + '%' : '');
-  $('status').classList.toggle('error', ['invalid','video','preview','limit','insecure','engine','inference','playing'].includes(status));
+  const retrySample = status === 'sampleLoad' || status === 'sampleDecode';
+  $('status').classList.toggle('error', retrySample || ['invalid','video','preview','limit','insecure','engine','inference','playing'].includes(status));
   $('progress').hidden = !busy;
   if (measured) $('progress').value = percent;
   else $('progress').removeAttribute('value');
   $('run').disabled = !buffer || !!draft;
   $('choose').disabled = busy || !!draft;
   $('sample').disabled = busy || !!draft;
-  $('sample').hidden = !selectedName;
+  $('sample').hidden = !selectedName && !retrySample;
+  $('sample').textContent = retrySample
+    ? t('Retry sample', '重试示例')
+    : t(en.get($('sample')), $('sample').dataset.zh);
   $('preview').disabled = busy || !!draft;
   $('preview').hidden = saved;
   $('video-info').hidden = !saved && !stereoDemo;
@@ -298,18 +307,25 @@ async function select(file, preview = '') {
   $('lines').replaceChildren();
   update('read');
   if (file && (!file.size || file.size > 32_000_000)) return update('limit');
+  const isSample = !file && !preview;
+  let sampleBlob = sample;
   try {
-    if (!file && !sample && !preview) {
-      sample = await readClip('./assets/sample.wav');
-    }
-    // decodeAudioData consumes its input, so keep the sample Blob for offline replay.
+    if (isSample && !sampleBlob) sampleBlob = await readClip('./assets/sample.wav', reloadSample);
     const example = preview === 'stereo' ? await loadStereo(decode)
       : preview === 'video' ? await loadPreview(video, decode) : null;
     if (mine !== revision) return;
-    const blob = example?.blob || file || sample;
+    const blob = example?.blob || file || sampleBlob;
     const decoded = example?.decoded || await decode(blob);
     if (mine !== revision) return;
-    if (decoded.duration < 0.25 || decoded.duration > MAX_SECONDS) return update('limit');
+    if (decoded.duration < 0.25 || decoded.duration > MAX_SECONDS) {
+      if (!isSample) return update('limit');
+      throw new Error('Invalid sample duration');
+    }
+    // Keep only a decodable sample for offline replay.
+    if (isSample) {
+      sample = sampleBlob;
+      reloadSample = false;
+    }
     const decodedTracks = audioTracks(decoded);
     buffer = decodedTracks.mix;
     stereoDemo = preview === 'stereo';
@@ -332,7 +348,13 @@ async function select(file, preview = '') {
     }
     update('');
   } catch {
-    if (mine === revision) update(preview ? 'preview' : isVideo ? 'video' : 'invalid');
+    if (mine !== revision) return;
+    if (isSample) {
+      sample = null;
+      reloadSample = true;
+      return update(sampleBlob ? 'sampleDecode' : 'sampleLoad');
+    }
+    update(preview ? 'preview' : isVideo ? 'video' : 'invalid');
   }
 }
 
