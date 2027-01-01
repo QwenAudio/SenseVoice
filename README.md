@@ -7,6 +7,7 @@ SenseVoiceSmall transcribes Mandarin, Cantonese, English, Japanese and Korean. I
 
 **Try the public recordings**
 
+- [Can you hear the place name?](https://www.funasr.com/en/blog/speech-30-days/day-01.html) Listen to six seconds of Mandarin, then [run the same clip in Colab](https://colab.research.google.com/github/QwenAudio/SenseVoice/blob/main/examples/first_transcript.ipynb) on CPU to compare the text and download a TXT file.
 - [Label two speakers in one recording](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=speakers) · Select **Label speakers on CPU**. Do both readings of *I did go* get the same ID? Edit the labels and download the SRT. The Space processes uploads on its server.
 - **[Same words, different tone](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=emotion)** · Listen to two readings of the same sentence. Which sounds happier? Select **Compare both on CPU** to see the transcripts and predicted emotion tags side by side. No upload or installation needed.
 - [Edit saved captions on a 9-second video](https://www.funasr.com/tools/sensevoice/?demo=video) · [Edit a stereo transcript with left and right labels](https://www.funasr.com/tools/sensevoice/?demo=stereo) · No model download. Pause at 4 seconds and choose **Edit text**. Place the cursor between 个 and 篇 in the second caption, select **Split here**, then **Apply edits**. Save as SRT or WebVTT.
@@ -139,6 +140,8 @@ print(rich_transcription_postprocess(result[0]["text"]))
 ```
 
 On the first run, FunASR downloads SenseVoiceSmall from ModelScope. For the two-second sample, look for `He tried to think how it could be.` To use your own short WAV, set `audio` to its local path. For longer recordings, see [segmentation with FSMN-VAD](#Usage).
+
+**[Day 1 exercise](./examples/first_transcript.ipynb) on your computer.** Save the WAV from the lesson as `day-01.wav` in your working directory and set `audio = "day-01.wav"` in the example above. Look for `滨海新区` (Binhai New Area).
 
 <a name="Install"></a>
 # Requirements

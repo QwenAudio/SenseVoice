@@ -7,6 +7,7 @@ SenseVoiceSmall; Mandarin, Kantonca, İngilizce, Japonca ve Korece kayıtları y
 
 **Herkese açık kayıtları deneyin**
 
+- [Hangi yer adını duydunuz?](https://www.funasr.com/en/blog/speech-30-days/day-01.html) Altı saniyelik Mandarin Çincesi kaydını dinleyin. [Aynı kaydı Colab’da CPU ile yazıya dökün](https://colab.research.google.com/github/QwenAudio/SenseVoice/blob/main/examples/first_transcript.ipynb), yer adını kontrol edin ve TXT dosyasını indirin. Ders İngilizce ve Çince olarak sunuluyor.
 - [Tek kayıtta iki konuşmacıyı etiketleyin](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=speakers) · **Label speakers on CPU** seçeneğini işaretleyin. *I did go* ifadesinin iki okunuşu aynı kimliği alıyor mu? Etiketleri düzenleyip SRT dosyasını indirin. Space, yüklenen dosyaları kendi sunucusunda işler.
 - **[Aynı sözler, farklı ton](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=emotion)** · Aynı cümlenin iki okunuşunu dinleyin. Hangisi daha mutlu geliyor? Yazıya dökümleri ve tahmin edilen duygu etiketlerini yan yana görmek için **Compare both on CPU** seçeneğini işaretleyin. Yükleme veya kurulum gerekmez.
 - [9 saniyelik videoda kayıtlı altyazıları düzenleyin](https://www.funasr.com/tools/sensevoice/?demo=video) · [Sol ve sağ etiketli stereo yazıya dökümü düzenleyin](https://www.funasr.com/tools/sensevoice/?demo=stereo) · Model indirmeye gerek yok. 4. saniyede duraklatın ve **Edit text** seçeneğini seçin. İmleci ikinci altyazıdaki 个 ile 篇 arasına getirin, **Split here** ardından **Apply edits** seçeneğini seçin. SRT veya WebVTT olarak kaydedin.
@@ -139,6 +140,8 @@ print(rich_transcription_postprocess(result[0]["text"]))
 ```
 
 İlk çalıştırmada FunASR, SenseVoiceSmall modelini ModelScope'tan indirir. İki saniyelik örnekte `He tried to think how it could be.` çıktısını arayın. Kendi kısa WAV dosyanızı kullanmak için `audio` değerini yerel yoluna ayarlayın. Daha uzun kayıtlar için [FSMN-VAD ile bölütlemeye](#kullanım) bakın.
+
+[İlk dersteki alıştırmayı](./examples/first_transcript.ipynb) bilgisayarınızda denemek için dersteki WAV dosyasını çalışma dizininize `day-01.wav` adıyla kaydedin. Yukarıdaki örnekte `audio = "day-01.wav"` ayarını kullanın ve çıktıda `滨海新区` ifadesini arayın.
 
 <a name="Install"></a>
 # Gereksinimler

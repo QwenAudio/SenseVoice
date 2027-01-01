@@ -6,6 +6,7 @@ SenseVoiceSmall 支持普通话、粤语、英语、日语和韩语转写，还�
 
 **用公开样例体验**
 
+- [听得出录音里的地名吗？](https://www.funasr.com/blog/speech-30-days/day-01.html) 先听六秒普通话，再[用 Colab 的 CPU 转写同一段录音](https://colab.research.google.com/github/QwenAudio/SenseVoice/blob/main/examples/first_transcript.ipynb)，核对地名并下载 TXT。
 - [给一段双人录音标注说话人](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=speakers) · 点击 **Label speakers on CPU**，看看两次读到 *I did go* 时的编号是否相同。校对后可下载 SRT。自行上传的录音会在服务器上处理。
 - **[同一句话，两种语气](https://huggingface.co/spaces/FunAudioLLM/SenseVoice?demo=emotion)** · 听听两段英文录音，哪一段听起来更开心？点击 **Compare both on CPU**，并排查看转写和模型预测的情感标签。无需安装或上传录音。
 - [试改 9 秒样片的预存字幕](https://www.funasr.com/tools/sensevoice/?demo=video&lang=zh) · [试改左右声道分别标注的字幕](https://www.funasr.com/tools/sensevoice/?demo=stereo&lang=zh) · 两个示例均使用预存字幕，无需下载模型。在第 4 秒暂停，点**修改文字**，把光标放在第二条字幕的“个”和“篇”之间，点**在此拆分**。选择**应用修改**后即可下载 SRT 或 WebVTT。
@@ -175,6 +176,8 @@ print(rich_transcription_postprocess(result[0]["text"]))
 ```
 
 首次运行时，FunASR 会从魔搭下载 SenseVoiceSmall。示例录音约六秒，转写结果为“欢迎大家来体验达摩院推出的语音识别模型。”将 `audio` 换成本地短 WAV 文件的路径即可转写自己的录音。长录音请参考 [FSMN-VAD 分段示例](#用法教程)。
+
+**想在本机重做[第一课的练习](./examples/first_transcript.ipynb)？** 在当前工作目录将课程录音另存为 `day-01.wav`，将上面示例的音频改为 `audio = "day-01.wav"`，看看结果里有没有“滨海新区”。
 
 <a name="环境安装"></a>
 
