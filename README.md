@@ -238,7 +238,9 @@ Omit the exclusive end to continue through the rest of the recording. FFmpeg
 decodes from the beginning and trims after conversion to mono 16 kHz audio,
 so a late start still incurs decoding time.
 
-If FFmpeg reports a decoding error or returns no audio frames, the script leaves both outputs untouched. Silent audio still counts as input.
+If FFmpeg reports a decoding error or returns no audio frames, the script leaves both outputs untouched.
+The script skips inference only for windows whose decoded samples are all zero.
+Their JSONL records keep the original offsets with empty `raw_text` and `text` fields.
 
 The merged transcript removes only exact text repeated across adjacent window
 boundaries. `meeting.chunks.jsonl` retains every raw model response and window

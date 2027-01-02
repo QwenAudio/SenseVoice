@@ -274,16 +274,20 @@ def main():
                 )
             ):
                 start_sample += args.start_ms * 16
-                pcm = pcm_i16.astype(np.float32) / 32768.0
-                result = model.generate(
-                    input=pcm,
-                    cache={},
-                    language=args.language,
-                    use_itn=not args.no_itn,
-                    batch_size_s=args.window_seconds,
-                )
-                raw_text = result[0]["text"]
-                text = rich_transcription_postprocess(raw_text)
+                # An all-zero window can hallucinate speech. Keep it as a boundary for deduplication.
+                if pcm_i16.any():
+                    pcm = pcm_i16.astype(np.float32) / 32768.0
+                    result = model.generate(
+                        input=pcm,
+                        cache={},
+                        language=args.language,
+                        use_itn=not args.no_itn,
+                        batch_size_s=args.window_seconds,
+                    )
+                    raw_text = result[0]["text"]
+                    text = rich_transcription_postprocess(raw_text)
+                else:
+                    raw_text = text = ""
                 chunks.append(
                     {
                         "index": index,
@@ -300,7 +304,7 @@ def main():
         raise SystemExit("FFmpeg decoded no audio frames. Check the input recording.")
 
     texts = [chunk["text"] for chunk in chunks]
-    merged = " ".join(texts) if args.no_dedupe else merge_transcripts(texts)
+    merged = " ".join(filter(None, texts)) if args.no_dedupe else merge_transcripts(texts)
     write_outputs_atomically(args.output, args.chunks_output, merged, chunks)
     print(f"wrote {args.output} and {args.chunks_output} ({len(chunks)} windows)")
 
