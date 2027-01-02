@@ -242,14 +242,53 @@ class LongAudioNoVadTest(unittest.TestCase):
                     text.write_bytes(b"old text")
                     chunks.write_bytes(b"old chunks")
                     if case == "silence":
+                        generate = backend.AutoModel.return_value.generate
+                        generate.reset_mock()
                         main()
+                        generate.assert_not_called()
                         self.assertEqual(json.loads(chunks.read_text())["end_ms"], 1000)
+                        self.assertEqual(text.read_text(), "\n")
+                        # Three empty windows must not add spaces to the transcript.
+                        with patch("sys.argv", args + ["--no-dedupe", "--window-seconds", "0.5",
+                                                      "--overlap-seconds", "0.25"]):
+                            main()
+                        generate.assert_not_called()
+                        self.assertEqual(len(chunks.read_text().splitlines()), 3)
                         self.assertEqual(text.read_text(), "\n")
                     else:
                         with self.assertRaisesRegex(SystemExit, "no audio frames|ffmpeg failed"):
                             main()
                         self.assertEqual(text.read_bytes(), b"old text")
                         self.assertEqual(chunks.read_bytes(), b"old chunks")
+
+    def test_only_all_zero_windows_skip_recognition_and_still_break_overlap(self):
+        backend = Mock()
+        generate = backend.AutoModel.return_value.generate
+        generate.return_value = [{"text": "same words"}]
+        backend.rich_transcription_postprocess = str
+        modules = {"funasr": backend, "funasr.utils.postprocess_utils": backend}
+        with tempfile.TemporaryDirectory() as tmp, patch.dict("sys.modules", modules):
+            wav = Path(tmp) / "input.wav"
+            text = Path(tmp) / "out.txt"
+            samples = np.zeros(32000, dtype="<i2")
+            samples[0], samples[-1] = 1, -1
+            with wave.open(str(wav), "wb") as audio:
+                audio.setparams((1, 2, 16000, 0, "NONE", ""))
+                audio.writeframes(samples.tobytes())
+            args = ["long_audio_no_vad.py", str(wav), "--output", str(text),
+                    "--window-seconds", "1", "--overlap-seconds", "0.5"]
+            for options in ([], ["--no-dedupe"]):
+                with self.subTest(options=options), patch("sys.argv", args + options):
+                    generate.reset_mock()
+                    main()
+                    self.assertEqual(generate.call_count, 2)
+                    self.assertEqual(text.read_text(), "same words same words\n")
+            records = text.with_suffix(".chunks.jsonl")
+            chunks = [json.loads(line) for line in records.read_text().splitlines()]
+            self.assertEqual([c["index"] for c in chunks], [0, 1, 2])
+            self.assertEqual(chunks[1], {
+                "index": 1, "start_ms": 500, "end_ms": 1500, "raw_text": "", "text": "",
+            })
 
     def test_cli_range_keeps_absolute_window_times_and_only_scores_selected_pcm(self):
         backend = Mock()
